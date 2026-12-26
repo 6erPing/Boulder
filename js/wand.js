@@ -15,11 +15,11 @@ window.Boulder = window.Boulder || {};
     const flaeche = foto ? el('div', { className: 'foto' }, el('img', { alt: '' })) : el('div', { className: 'foto keins' }, symbol('kamera'), 'Noch kein Foto');
     if (foto) app.bilder.setze(flaeche.firstChild, foto);
     return el('button', {
-      type: 'button', id: 'r-' + r.id, className: 'kachel' + (r.abgeschraubt_am ? ' weg' : ''), 'aria-label': `${name(daten, r)}, Schwierigkeit ${r.schwierigkeit}`,
+      type: 'button', id: 'r-' + r.id, className: 'kachel' + (r.abgeschraubt_am ? ' weg' : ''), 'aria-label': `${name(daten, r)}, Schwierigkeit ${r.schwierigkeit}, ${R.status(daten, r.id)}`,
       'aria-pressed': waehlen ? String(z.wahl.has(r.id)) : null, 'aria-current': !waehlen && app.offen() === r.id && 'true',
       onclick() { if (!waehlen) return app.oeffneRoute(r.id); z.wahl.has(r.id) ? z.wahl.delete(r.id) : z.wahl.add(r.id); app.zeichne(); }
     }, flaeche, el('span', { className: 'unter' }, griff(farbwerte(daten, r)), el('span', { className: 'grad' }, String(r.schwierigkeit)),
-      r.abgeschraubt_am && el('span', { className: 'mut' }, `bis ${tag(r.abgeschraubt_am).replace(/\d{4}$/, '')}`)));
+      r.abgeschraubt_am ? el('span', { className: 'mut' }, `bis ${tag(r.abgeschraubt_am).replace(/\d{4}$/, '')}`) : R.status(daten, r.id) === 'geschafft' ? symbol('haken') : el('span', { className: 'mut' }, R.status(daten, r.id))));
   }
 
   /* Solange etwas fehlt, führt die Wand Schritt für Schritt dorthin */
@@ -42,24 +42,25 @@ window.Boulder = window.Boulder || {};
         bereit > 0 && knopf('Neue Route', () => app.geheZu({ seite: 'neu' }), { className: 'btn p s' }, 'plus')));
     if (!daten.routen.length) return el('div', {}, kopf, bereit ? el('p', { className: 'mut' }, 'Noch keine Route. Lege deine erste mit „Neue Route“ an') : anfang(app));
 
-    const filter = z.ort || z.farbe || z.grad;
+    const filter = z.ort || z.farbe || z.grad || z.status, alle = (wert, kurz, lang) => ['', wert ? lang : kurz];
     const chip = (id, text) => el('button', { type: 'button', id: 'ort-' + id, className: 'chip', 'aria-pressed': String((z.ort || '') === id), onclick: () => setze({ ort: id }) }, text);
     const reiter = (w, text, n) => el('button', { type: 'button', id: 'reiter-' + (w ? 'weg' : 'da'), 'aria-pressed': String(!!z.weg === w), onclick: () => setze({ weg: w, ort: '' }) }, `${text} (${n})`);
-    return el('div', {}, kopf,
+    return el('div', {}, kopf, !waehlen && Boulder.sessionseite.fragebox(app),
       waehlen ? el('p', { className: 'sec absatz' }, 'Tippe alle Routen an, die nicht mehr hängen') : el('div', { className: 'reiter' }, reiter(false, 'Hängt', haengt), reiter(true, 'Abgeschraubt', weg)),
       el('div', { className: 'chips' }, chip('', 'Alle Orte'), imReiter.filter(x => x.id).map(x => chip(x.id, x.name))),
-      el('div', { className: 'f2 filter' },
-        auswahl('Farbe', [['', 'Alle Farben'], ...R.sortiert(daten.farben).map(f => [f.id, f.name])], z.farbe, farbe => setze({ farbe }), { id: 'filterfarbe', farbe: daten.farben.find(f => f.id === z.farbe)?.farbwert }),
-        auswahl('Schwierigkeit', [['', 'Alle Stufen'], ...app.GRADE], z.grad, grad => setze({ grad }), { id: 'filtergrad' })),
+      el('div', { className: 'f3 filter' },
+        auswahl('Farbe', [alle(z.farbe, 'Farbe', 'Alle Farben'), ...R.sortiert(daten.farben).map(f => [f.id, f.name])], z.farbe, farbe => setze({ farbe }), { id: 'filterfarbe', farbe: daten.farben.find(f => f.id === z.farbe)?.farbwert }),
+        auswahl('Schwierigkeit', [alle(z.grad, 'Stufe', 'Alle Stufen'), ...app.GRADE], z.grad, grad => setze({ grad }), { id: 'filtergrad' }),
+        auswahl('Status', [alle(z.status, 'Status', 'Jeder Status'), ...Object.entries(R.STATUS)], z.status, status => setze({ status }), { id: 'filterstatus' })),
       g.map(x => el('section', { className: 'sektor' }, el('header', {}, el('h2', { className: 'h3' }, x.name), el('span', { className: 'mut' }, x.routen.length === 1 ? '1 Route' : `${x.routen.length} Routen`)),
         el('div', { className: 'gitter' }, x.routen.map(r => kachel(app, r))))),
-      !g.length && el('div', { className: 'leer' }, el('p', {}, filter ? 'Keine Route passt zu dieser Auswahl' : z.weg ? 'Noch nichts abgeschraubt' : 'Gerade hängt keine Route'), filter && knopf('Filter zurücksetzen', () => setze({ ort: '', farbe: '', grad: '' }))));
+      !g.length && el('div', { className: 'leer' }, el('p', {}, filter ? 'Keine Route passt zu dieser Auswahl' : z.weg ? 'Noch nichts abgeschraubt' : 'Gerade hängt keine Route'), filter && knopf('Filter zurücksetzen', () => setze({ ort: '', farbe: '', grad: '', status: '' }))));
   }
 
   /* Leiste unten, solange mehrere Routen zum Abschrauben gewählt werden */
   function wahlleiste(app) {
     const z = app.zustand;
-    return el('div', { className: 'balken' }, el('div', { className: 'h3' }, `${z.wahl.size} ausgewählt`),
+    return el('div', { className: 'balken wahl' }, el('div', { className: 'h3' }, `${z.wahl.size} ausgewählt`),
       knopf('Abbrechen', () => app.zurueck()),
       el('input', { className: 'inp', type: 'date', id: 'wahldatum', value: z.wahlDatum, max: heute(), 'aria-label': 'Abgeschraubt am', onchange: e => { z.wahlDatum = e.target.value || heute(); } }),
       knopf('Abschrauben', async () => {

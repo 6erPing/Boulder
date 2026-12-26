@@ -1,7 +1,7 @@
 /* Legt alle Dateien der App als ein Paket auf dem Gerät ab, damit sie ohne Netz startet.
    VERSION und DATEIEN schreibt werkzeug/version.js. */
-const VERSION = '304de9d2641a';
-const DATEIEN = ["./","bilder/symbol-180.png","bilder/symbol-192.png","bilder/symbol-512.png","bilder/symbol.svg","index.html","js/abgleich.js","js/app.js","js/bausteine.js","js/bilder.js","js/einstellungen.js","js/formular.js","js/fotoleiste.js","js/fotos.js","js/routen.js","js/routenseite.js","js/speicher.js","js/verbindung.js","js/wand.js","manifest.webmanifest","stil.css"];
+const VERSION = 'cbe0f698c9b3';
+const DATEIEN = ["./","bilder/symbol-180.png","bilder/symbol-192.png","bilder/symbol-512.png","bilder/symbol.svg","index.html","js/abgleich.js","js/app.js","js/bausteine.js","js/bilder.js","js/einstellungen.js","js/eintragen.js","js/formular.js","js/fotoleiste.js","js/fotos.js","js/routen.js","js/routenseite.js","js/sessions.js","js/sessionseite.js","js/speicher.js","js/verbindung.js","js/wand.js","js/zeit.js","manifest.webmanifest","stil.css"];
 const PAKET = 'boulder-' + VERSION;
 
 addEventListener('install', e => e.waitUntil((async () => {

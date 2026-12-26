@@ -1,13 +1,14 @@
-/* Eine Route mit Fotos, Angaben, Kommentaren, Links und dem Abschrauben */
+/* Eine Route mit Fotos, Angaben, Sessions, Kommentaren, Links und dem Abschrauben */
 window.Boulder = window.Boulder || {};
 (() => {
-  const { el, symbol, griff, knopf, feld, tag, heute, frage, melde } = Boulder.bau, R = Boulder.routen, W = Boulder.wand;
+  const { el, symbol, griff, knopf, feld, tag, heute, frage, melde } = Boulder.bau, R = Boulder.routen, W = Boulder.wand, S = Boulder.sessions;
 
   const linkname = url => { const h = new URL(url).hostname.replace(/^(www|m)\./, ''); return { 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'instagram.com': 'Instagram' }[h] || h; };
 
   function routenseite(app, r) {
     const { daten, speicher } = app, fotos = W.fotosVon(daten, r.id), merk = app.zustand.foto;
     const kommentare = daten.kommentare.filter(k => k.route === r.id).sort((a, b) => b.erstellt_am.localeCompare(a.erstellt_am));
+    const verlauf = [...R.stand(daten).get(r.id).sessions.values()].map(v => ({ v, s: daten.sessions.find(s => s.id === v.session) })).sort((a, b) => Boulder.zeit.ms(b.s.start) - Boulder.zeit.ms(a.s.start));
     const links = r.links.filter(l => R.link(l));
     let leiste = null;
     if (fotos.length) leiste = Boulder.fotoleiste.leiste(app.bilder, fotos, {
@@ -25,8 +26,12 @@ window.Boulder = window.Boulder || {};
       leiste || el('div', { className: 'leiste' }, el('div', { className: 'foto keins' }, symbol('kamera'), 'Noch kein Foto')),
       el('div', { className: 'innen' },
         el('h2', { className: 'titel', tabIndex: -1 }, griff(W.farbwerte(daten, r), 32), W.name(daten, r)),
+        !r.abgeschraubt_am && knopf('Versuche eintragen', () => Boulder.eintragen.oeffne(app, { route: r.id }), { className: 'btn p voll' }),
         el('div', { className: 'angaben' }, angabe('Offiziell', r.schwierigkeit, true), angabe('Deine Wertung', r.meine_wertung || '–', true), angabe('Ende', r.ende === 'topout' ? 'Top-Out' : 'Top-Griff'), angabe('Geschraubt', tag(r.geschraubt_am) || 'unbekannt')),
         links.length > 0 && el('ul', { className: 'links' }, links.map(l => el('li', {}, el('a', { href: l, target: '_blank', rel: 'noopener noreferrer' }, symbol('link'), linkname(l))))),
+        el('section', {}, el('h3', { className: 'h3 absatz' }, !verlauf.length ? 'Noch in keiner Session geklettert' : verlauf.length === 1 ? 'In 1 Session geklettert' : `In ${verlauf.length} Sessions geklettert`),
+          verlauf.map(({ v, s }) => el('button', { type: 'button', className: 'verlauf', id: 'verlauf-' + s.id, 'aria-label': `${Boulder.sessionseite.name(s)}, ${S.versuche(v.versuche)}, ${v.geschafft ? 'geschafft' : 'offen'}, ändern`, onclick: () => Boulder.sessionseite.versucheFenster(app, v) },
+            el('span', {}, Boulder.sessionseite.name(s)), el('span', { className: 'sec' }, S.versuche(v.versuche)), el('span', { className: v.geschafft ? '' : 'mut' }, v.geschafft ? 'geschafft' : 'offen'), symbol('stift')))),
         el('section', { className: 'stapel' }, el('h3', { className: 'h3' }, 'Kommentare'),
           kommentare.map(k => el('div', { className: 'kommentar' }, el('p', {}, k.text), el('div', { className: 'reihe mut' }, el('span', {}, tag(k.erstellt_am)),
             knopf('Löschen', async () => { await speicher.loesche('Kommentare', k.id); await app.neu(); melde('Kommentar gelöscht', 'Rückgängig', async () => { await speicher.speichere('Kommentare', { id: k.id, geloescht: false }); app.neu(); }); }, { className: 'link', 'aria-label': `Kommentar vom ${tag(k.erstellt_am)} löschen` })))),
@@ -38,7 +43,7 @@ window.Boulder = window.Boulder || {};
             melde(`Abgeschraubt am ${tag(am)}`, 'Rückgängig', async () => { await R.schraubeAb(speicher, [r.id], null); app.neu(); });
           }, { className: 'btn hoch' }))]),
         el('div', { className: 'f2' }, knopf('Bearbeiten', () => app.geheZu({ seite: 'bearbeiten', route: r.id }), {}, 'stift'), knopf('Löschen', async () => {
-          const n = daten.begehungen.filter(g => g.route === r.id).length;
+          const n = verlauf.length;
           if (await frage({ titel: 'Route löschen?', text: `${W.name(daten, r)} verschwindet mit allen Fotos und Kommentaren${n ? ` und Versuchen aus ${n === 1 ? 'einer Session' : n + ' Sessions'}` : ''}. Hängt sie nur nicht mehr, nimm Abschrauben`, ja: 'Endgültig löschen' }) !== 'ja') return;
           await R.loesche(speicher, app.daten, r.id); app.schliesseRoute(); await app.neu(); melde('Route gelöscht');
         }))));

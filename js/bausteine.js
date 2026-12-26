@@ -1,11 +1,12 @@
 /* Kleine Teile, aus denen die Ansichten bestehen */
 window.Boulder = window.Boulder || {};
 (() => {
+  const { heute, tag } = Boulder.zeit;
   const SVG = 'http://www.w3.org/2000/svg';
   const SYMBOLE = {
     wand: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z', plus: 'M12 5v14M5 12h14', links: 'M15 5l-7 7 7 7', rechts: 'M9 5l7 7-7 7', hoch: 'M5 15l7-7 7 7', runter: 'M5 9l7 7 7-7',
     haken: 'M5 12l5 5L19 7', kreis: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16', kreuz: 'M6 6l12 12M18 6L6 18', kamera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
-    link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1', stift: 'M4 20h4L19 9l-4-4L4 16z', regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4'
+    link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1', stift: 'M4 20h4L19 9l-4-4L4 16z', minus: 'M5 12h14', start: 'M7 4l12 8-12 8z', stopp: 'M6 6h12v12H6z', buch: 'M4 19.5V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14', regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4'
   };
 
   /* Texte landen immer als Text im Dokument, nie als HTML */
@@ -52,11 +53,6 @@ window.Boulder = window.Boulder || {};
     s.value = wert ?? ''; s.onchange = () => onchange(s.value);
     return feld(text, s, el('div', { className: 'sel' + (farbe ? ' mit' : '') }, farbe && griff([farbe], 22), s));
   }
-
-  const zwei = n => String(n).padStart(2, '0');
-  const heute = (d = new Date()) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
-  /* 2026-12-21 → 21.12.2026. Zeitpunkte zählen nach der Uhr des Geräts. */
-  const tag = t => { if (!t) return ''; const [j, m, d] = (t.length > 10 ? heute(new Date(t)) : t).split('-'); return `${+d}.${+m}.${j}`; };
 
   /* Fenster mit Frage. Ergibt den Wert des gedrückten Knopfs oder '' bei Abbruch. */
   function frage({ titel, text, felder = [], ja, mehr = [], pruefe = () => '' }) {

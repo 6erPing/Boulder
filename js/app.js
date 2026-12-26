@@ -1,10 +1,11 @@
 /* Startet die App und entscheidet, welche Ansicht zu sehen ist.
-   Wo man gerade ist, steht in history.state: { seite, route, ziel, tiefe }. So funktioniert die Zurück-Taste am Handy. */
+   Wo man gerade ist, steht in history.state: { seite, route, ziel, fuer, tiefe }. So funktioniert die Zurück-Taste am Handy. */
 (async () => {
   const { el, symbol, knopf, melde } = Boulder.bau, $ = id => document.getElementById(id);
   const haupt = $('haupt'), seite = $('seite'), balken = $('balken'), breit = matchMedia('(min-width: 900px)');
   const lokal = location.protocol === 'file:';
-  const TABELLEN = { routen: 'Routen', bilder: 'Bilder', kommentare: 'Kommentare', farben: 'Farben', orte: 'Orte', begehungen: 'Begehungen' };
+  const TABELLEN = { routen: 'Routen', bilder: 'Bilder', kommentare: 'Kommentare', farben: 'Farben', orte: 'Orte', begehungen: 'Begehungen', sessions: 'Sessions', uebungen: 'Uebungen', uebungseintraege: 'Uebungseintraege' };
+  const FORMULARE = ['neu', 'bearbeiten'], MIT_ROUTE = ['wand', 'sessions'];
 
   let speicher;
   try { speicher = await Boulder.speicher.oeffnen(); }
@@ -13,10 +14,10 @@
 
   const app = {
     speicher, daten: null, verbunden: !!await speicher.einstellung('zugang'), GRADE: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(g => [String(g), g]),
-    zustand: { weg: false, ort: '', farbe: '', grad: '', wahl: null, wahlDatum: '', foto: {}, verbindungAendern: false },
-    zeichne, neu, geheZu, zurueck, oeffneRoute, schliesseRoute, statuszeile, formularWeg, formularFertig,
+    zustand: { weg: false, ort: '', farbe: '', grad: '', status: '', wahl: null, wahlDatum: '', foto: {}, verbindungAendern: false, eintrag: Boulder.eintragen.leer(), sessionzahl: 0, nochBis: await speicher.einstellung('nochBis') || {} },
+    zeichne, neu, einmal, maleBalken, geheZu, geheTab, zurueck, oeffneRoute, schliesseRoute, statuszeile, formularWeg, formularFertig,
     legeAn: tabelle => Boulder.einstellungen.bearbeite(app, tabelle),
-    offen: () => { const s = history.state; return s.seite === 'wand' ? (s.route && route(s.route) ? s.route : breit.matches && !app.zustand.wahl ? ersteRoute() : null) : null; }
+    offen: () => { const s = history.state; return !MIT_ROUTE.includes(s.seite) ? null : s.route && route(s.route) ? s.route : s.seite === 'wand' && breit.matches && !app.zustand.wahl ? ersteRoute() : null; }
   };
   const route = id => app.daten.routen.find(r => r.id === id);
   const ersteRoute = () => Boulder.routen.gruppen(app.daten, app.zustand)[0]?.routen[0].id || null;
@@ -35,6 +36,13 @@
   }
   /* Nach jeder eigenen Änderung */
   async function neu() { await lade(); zeichne(); app.abgleich.lauf(); }
+  /* Ein doppelter Tipp soll nichts doppelt speichern */
+  let beschaeftigt = false;
+  async function einmal(arbeit) {
+    if (beschaeftigt) return;
+    beschaeftigt = true;
+    try { await arbeit(); } catch (f) { melde(`Nicht gespeichert: ${f.message}`); } finally { beschaeftigt = false; }
+  }
 
   /* ---------- Status ---------- */
 
@@ -63,13 +71,21 @@
   function geheZu(ziel) { $('meldung').replaceChildren(); history.pushState({ ...ziel, tiefe: history.state.tiefe + 1 }, ''); zeichne(); }
   function ersetze(ziel) { history.replaceState({ ...ziel, tiefe: history.state.tiefe }, ''); zeichne(); }
   function zurueck() { if (history.state.tiefe > 0) history.back(); else ersetze({ seite: 'wand' }); }
-  function oeffneRoute(id) { app.zustand.foto = {}; (breit.matches || history.state.route ? ersetze : geheZu)({ seite: 'wand', route: id }); }
-  function schliesseRoute() { if (breit.matches) ersetze({ seite: 'wand' }); else zurueck(); }
+  function oeffneRoute(id) { app.zustand.foto = {}; ausloeser = document.activeElement?.id; (breit.matches || history.state.route ? ersetze : geheZu)({ seite: history.state.seite, route: id }); }
+  function schliesseRoute() { if (breit.matches) ersetze({ seite: history.state.seite }); else zurueck(); }
+  /* Zwischen den Bereichen: Die Zurück-Taste führt von überall zur Wand, nicht durch alle besuchten Bereiche */
+  function geheTab(ziel) {
+    const s = history.state; app.zustand.eintrag.meldung = null;
+    if (s.seite === ziel && !s.route) return;
+    if (ziel === 'wand' && !breit.matches && s.tiefe > 0) history.go(-s.tiefe);
+    else if (s.seite === 'wand' && !s.route && ziel !== 'wand') geheZu({ seite: ziel });
+    else { $('meldung').replaceChildren(); ersetze({ seite: ziel }); }
+  }
   addEventListener('popstate', () => { if (!history.state) history.replaceState({ seite: 'wand', tiefe: 0 }, ''); zeichne(); });
   breit.addEventListener('change', () => zeichne());
 
   /* Der Entwurf überlebt das Verlassen, damit ein Tipp auf Zurück nichts kostet */
-  let entwurf = null;
+  let entwurf = null, ausloeser = '';
   function holeFormular(s) {
     const id = s.seite === 'neu' ? null : s.route;
     if (!entwurf || entwurf.id !== id) entwurf = { id, form: Boulder.formular(app, id && route(id)) };
@@ -78,14 +94,22 @@
   function formularWeg() { entwurf = null; zurueck(); }
   async function formularFertig(id, neue) {
     entwurf = null; app.zustand.foto = {};
-    if (neue) { Object.assign(app.zustand, { weg: false, ort: '', farbe: '', grad: '' }); await lade(); ersetze({ seite: 'wand', route: id }); app.abgleich.lauf(); }
+    if (neue && history.state.fuer === 'eintragen') { Object.assign(app.zustand.eintrag, { farbe: '', grad: '', route: id }); await lade(); zurueck(); app.abgleich.lauf(); }
+    else if (neue) { Object.assign(app.zustand, { weg: false, ort: '', farbe: '', grad: '', status: '' }); await lade(); ersetze({ seite: 'wand', route: id }); app.abgleich.lauf(); }
     else { await lade(); zurueck(); app.abgleich.lauf(); }
     melde(neue ? 'Route hinzugefügt' : 'Änderungen gespeichert');
   }
 
   /* ---------- Zeichnen ---------- */
 
-  let zuvor = {};
+  let zuvor = {}, gefragt = '';
+  /* Leiste über der Navigation, je nach Ansicht */
+  function maleBalken() {
+    const s = history.state.seite, d = app.daten;
+    const b = app.zustand.wahl ? Boulder.wand.wahlleiste(app) : s === 'eintragen' ? Boulder.eintragen.leiste(app) : s === 'sessions' || (s === 'wand' && (d.routen.length || d.sessions.length)) ? Boulder.sessionseite.leiste(app) : null;
+    balken.replaceChildren(...(b ? [b] : []));
+  }
+  const offeneFragen = () => Boulder.sessions.fragen(app.daten, app.zustand.nochBis).map(f => f.art + f.sessions.map(s => s.id)).join();
   function zeichne() {
     if (!app.daten) return;
     let s = history.state;
@@ -97,24 +121,24 @@
 
     /* Was gerade eingetippt wird, wo man steht und was den Fokus hat, bleibt beim Neuzeichnen erhalten */
     const eingaben = [...document.querySelectorAll('#haupt input[id], #haupt textarea[id], #seite input[id], #seite textarea[id]')].filter(e => e.type !== 'file').map(e => [e.id, e.value]);
-    const fokus = document.activeElement?.id, oben = haupt.scrollTop, obenSeite = seite.scrollTop, chips = haupt.querySelector('.chips')?.scrollLeft;
+    const fokus = document.activeElement?.id, oben = haupt.scrollTop, obenSeite = seite.scrollTop, quer = ['.chips', '.match'].map(k => [k, haupt.querySelector(k)?.scrollLeft]);
 
-    if (s.seite === 'neu' || s.seite === 'bearbeiten') { const f = holeFormular(s); if (haupt.firstChild !== f) haupt.replaceChildren(f); }
-    else haupt.replaceChildren(s.seite === 'einstellungen' ? Boulder.einstellungen.einstellungen(app) : Boulder.wand.wand(app));
+    if (FORMULARE.includes(s.seite)) { const f = holeFormular(s); if (haupt.firstChild !== f) haupt.replaceChildren(f); }
+    else haupt.replaceChildren(s.seite === 'einstellungen' ? Boulder.einstellungen.einstellungen(app) : s.seite === 'eintragen' ? Boulder.eintragen.seite(app) : s.seite === 'sessions' ? Boulder.sessionseite.seite(app) : Boulder.wand.wand(app));
     seite.replaceChildren(...(r ? [Boulder.routenseite(app, r)] : []));
-    balken.replaceChildren(...(app.zustand.wahl ? [Boulder.wand.wahlleiste(app)] : []));
-    document.body.className = [s.seite === 'wand' && !app.zustand.wahl && app.daten.routen.length ? 'zweispaltig' : '', ueber ? 'ueber' : ''].join(' ');
-    haupt.inert = ueber;
-    document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (s.seite === 'einstellungen' ? 'einstellungen' : 'wand') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+    maleBalken(); gefragt = offeneFragen();
+    document.body.className = [(s.seite === 'wand' && !app.zustand.wahl && app.daten.routen.length) || (s.seite === 'sessions' && r) ? 'zweispaltig' : '', ueber ? 'ueber' : '', app.zustand.wahl || FORMULARE.includes(s.seite) ? '' : 'mitnav'].join(' ');
+    haupt.inert = balken.inert = $('nav').inert = ueber;
+    document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (FORMULARE.includes(s.seite) ? 'wand' : s.seite) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 
-    if (gleich && s.seite !== 'neu' && s.seite !== 'bearbeiten') for (const [id, wert] of eingaben) { const e = $(id); if (e && e.value !== wert && e.isConnected && id !== 'wahldatum') { e.value = wert; e.dispatchEvent(new Event('input')); } }
-    if (gleich) { haupt.scrollTop = oben; const c = haupt.querySelector('.chips'); if (c && chips) c.scrollLeft = chips; }
+    if (gleich && !FORMULARE.includes(s.seite)) for (const [id, wert] of eingaben) { const e = $(id); if (e && e.value !== wert && e.isConnected && id !== 'wahldatum') { e.value = wert; e.dispatchEvent(new Event('input')); } }
+    if (gleich) { haupt.scrollTop = oben; for (const [k, x] of quer) { const c = haupt.querySelector(k); if (c && x) c.scrollLeft = x; } }
     else haupt.scrollTop = zuvor.seite === 'wand' ? 0 : s.seite === 'wand' ? wandOben : 0;
     if (zuvor.seite === 'wand' && !gleich) wandOben = oben;
     seite.scrollTop = dieselbe ? obenSeite : 0;
 
     if (ueber && !dieselbe) seite.querySelector('.titel').focus({ preventScroll: true });
-    else if (!ueber && zuvor.ueber) $('r-' + zuvor.route)?.focus({ preventScroll: true });
+    else if (!ueber && zuvor.ueber) ($(ausloeser) || $('r-' + zuvor.route))?.focus({ preventScroll: true });
     else if (fokus && document.activeElement?.id !== fokus) $(fokus)?.focus({ preventScroll: true });
     if (s.ziel && !gleich) $('abschnitt-' + s.ziel)?.scrollIntoView({ block: 'start' });
     zuvor = { ...jetzt, ueber };
@@ -126,11 +150,17 @@
   app.abgleich = Boulder.abgleich.starte(speicher, beiStatus);
   app.bilder = Boulder.bilder.starte(app.abgleich.foto);
   $('nav').append(el('div', { className: 'marke' }, 'Boulder-App'),
-    ...[['wand', 'wand', 'Wand'], ['einstellungen', 'regler', 'Einstellungen']].map(([ziel, zeichen, text]) => el('button', { type: 'button', 'data-seite': ziel, onclick: () => { if (history.state.seite !== ziel) (ziel === 'wand' ? ersetze : geheZu)({ seite: ziel }); } }, symbol(zeichen), text)));
+    ...[['wand', 'wand', 'Wand'], ['eintragen', 'plus', 'Eintragen'], ['sessions', 'buch', 'Sessions'], ['einstellungen', 'regler', 'Einstellungen']].map(([ziel, zeichen, text]) => el('button', { type: 'button', 'data-seite': ziel, className: ziel === 'einstellungen' ? 'nurbreit' : '', onclick: () => geheTab(ziel) }, symbol(zeichen), text)));
 
   addEventListener('online', () => app.abgleich.lauf());
   addEventListener('offline', () => document.querySelectorAll('.status').forEach(e => { const s = app.abgleich.status(); if (s.art !== 'aus') maleStatus(e, { ...s, art: 'wartet' }); }));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) app.abgleich.lauf(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; tick(); app.abgleich.lauf(); });
+  /* Dauer der laufenden Session weiterzählen. Neu gezeichnet wird nur, wenn sich eine Frage ergibt, etwa an einem neuen Tag. */
+  function tick() {
+    document.querySelectorAll('[data-seit]').forEach(e => { e.textContent = Boulder.zeit.dauer(Boulder.zeit.minuten(+e.dataset.seit, Date.now())); });
+    if (app.daten && offeneFragen() !== gefragt) zeichne();
+  }
+  setInterval(tick, 15000);
   setInterval(() => { if (!document.hidden && app.abgleich.status().art === 'wartet') app.abgleich.lauf(); }, 30000);
 
   if (!lokal && 'serviceWorker' in navigator) {

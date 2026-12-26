@@ -9,8 +9,26 @@ window.Boulder = window.Boulder || {};
   const angelegt = id => parseInt(id.replace('-', '').slice(0, 12), 16) || 0;
   const sortiert = liste => [...liste].sort((a, b) => (a.reihenfolge ?? 1e9) - (b.reihenfolge ?? 1e9) || a.name?.localeCompare(b.name, 'de') || 0);
 
-  function gruppen(daten, { weg, ort, farbe, grad }) {
-    const passen = daten.routen.filter(r => !!r.abgeschraubt_am === !!weg && (!ort || r.ort === ort) && (!farbe || r.farben.includes(farbe)) && (!grad || r.schwierigkeit === +grad))
+  /* Versuche je Route und Session, zusammengezählt. Einträge ohne bekannte Route oder Session zählen nicht. */
+  const gemerkt = new WeakMap();
+  function stand(daten) {
+    if (gemerkt.has(daten)) return gemerkt.get(daten);
+    const m = new Map(daten.routen.map(r => [r.id, { versuche: 0, geschafft: false, sessions: new Map() }])), sessions = new Set(daten.sessions.map(s => s.id));
+    for (const g of daten.begehungen) {
+      const r = m.get(g.route); if (!r || !sessions.has(g.session)) continue;
+      if (!r.sessions.has(g.session)) r.sessions.set(g.session, { route: g.route, session: g.session, versuche: 0, geschafft: false, ids: [] });
+      const s = r.sessions.get(g.session);
+      for (const x of [r, s]) { x.versuche += g.versuche || 0; x.geschafft ||= !!g.geschafft; }
+      s.ids.push(g.id);
+    }
+    gemerkt.set(daten, m);
+    return m;
+  }
+  const STATUS = { neu: 'Neu', offen: 'Offen', geschafft: 'Geschafft' };
+  const status = (daten, id) => { const s = stand(daten).get(id); return !s?.sessions.size ? 'neu' : s.geschafft ? 'geschafft' : 'offen'; };
+
+  function gruppen(daten, { weg, ort, farbe, grad, status: st }) {
+    const passen = daten.routen.filter(r => (!st || status(daten, r.id) === st) && !!r.abgeschraubt_am === !!weg && (!ort || r.ort === ort) && (!farbe || r.farben.includes(farbe)) && (!grad || r.schwierigkeit === +grad))
       .sort((a, b) => (weg ? b.abgeschraubt_am.localeCompare(a.abgeschraubt_am) : 0) || angelegt(b.id) - angelegt(a.id));
     const orte = sortiert(daten.orte), bekannt = new Set(orte.map(o => o.id));
     return [...orte.map(o => ({ id: o.id, name: o.name, routen: passen.filter(r => r.ort === o.id) })),
@@ -33,7 +51,7 @@ window.Boulder = window.Boulder || {};
     return !da ? '' : da.ausgeblendet ? `„${da.name}“ gibt es schon, ist aber ausgeblendet` : `„${da.name}“ gibt es schon`;
   }
 
-  const benutzt = (daten, id) => daten.routen.filter(r => r.ort === id || r.farben.includes(id)).length;
+  const benutzt = (daten, id) => daten.routen.filter(r => r.ort === id || r.farben.includes(id)).length + daten.uebungseintraege.filter(u => u.uebung === id).length;
 
   /* Alle IDs stehen schon im Entwurf. Bricht das Speichern ab, macht ein zweiter Versuch einfach weiter. */
   async function sichere(speicher, e) {
@@ -71,5 +89,5 @@ window.Boulder = window.Boulder || {};
     for (const [n, x] of l.entries()) if (x.reihenfolge !== n) await speicher.speichere(tabelle, { id: x.id, reihenfolge: n });
   }
 
-  Boulder.routen = { FARBEN, angelegt, sortiert, gruppen, fehlt, link, nameFehler, benutzt, sichere, kommentiere, loesche, schraubeAb, verschiebe };
+  Boulder.routen = { FARBEN, STATUS, stand, status, angelegt, sortiert, gruppen, fehlt, link, nameFehler, benutzt, sichere, kommentiere, loesche, schraubeAb, verschiebe };
 })();
