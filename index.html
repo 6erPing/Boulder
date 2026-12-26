@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boulder-App</title>
+<meta name="theme-color" content="#141415">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Boulder">
+<link rel="icon" href="bilder/symbol.svg">
+<link rel="apple-touch-icon" href="bilder/symbol-180.png">
+<link rel="stylesheet" href="stil.css">
+<script>
+/* Das Manifest braucht nur die Fassung im Internet. Lokal geöffnet dürfte der Browser es nicht laden. */
+if (location.protocol.startsWith('http')) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'manifest.webmanifest' }));
+</script>
+</head>
+<body>
+<header class="kopf">
+  <h1>Verbindungstest</h1>
+  <div class="status" id="status" data-art="aus">
+    <span class="punkt" aria-hidden="true"></span>
+    <p id="statustext" role="status"></p>
+    <button class="btn" id="abgleichen" hidden>Abgleichen</button>
+  </div>
+  <button class="btn neu" id="neueversion" hidden>Neue Fassung der App laden</button>
+</header>
+
+<main>
+  <section class="spalte">
+    <form class="box" id="verbinden" hidden>
+      <h2>Mit Google verbinden</h2>
+      <label>Web-App-Adresse oder Verbindungscode
+        <input class="inp" id="adresse" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <label id="schluesselfeld">Schlüssel aus dem Blatt „Einrichtung“
+        <input class="inp" id="schluessel" type="password" autocomplete="off"></label>
+      <p class="fehler" id="verbindenfehler" role="alert"></p>
+      <button class="btn p voll">Verbinden</button>
+      <button class="btn voll" type="button" id="abbrechen" hidden>Abbrechen</button>
+    </form>
+
+    <div class="box">
+      <h2>Prüfpunkte auf diesem Gerät</h2>
+      <ul class="punkte" id="punkte"></ul>
+      <button class="link" id="aendern" hidden>Verbindung ändern</button>
+    </div>
+  </section>
+
+  <section class="spalte">
+    <form class="box" id="neu">
+      <h2>Testeintrag</h2>
+      <label>Text
+        <input class="inp" id="text" autocomplete="off" maxlength="2000"></label>
+      <div class="fotos" id="auswahl">
+        <label class="plus">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Fotos
+          <input class="vh" id="dateien" type="file" accept="image/*" multiple>
+        </label>
+      </div>
+      <p class="fehler" id="neufehler" role="alert"></p>
+      <button class="btn p voll" id="hinzu" disabled>Hinzufügen</button>
+    </form>
+
+    <div>
+      <h2 class="listenkopf">Einträge</h2>
+      <ul class="liste" id="liste"></ul>
+    </div>
+  </section>
+</main>
+
+<script src="js/speicher.js"></script>
+<script src="js/verbindung.js"></script>
+<script src="js/fotos.js"></script>
+<script src="js/abgleich.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
