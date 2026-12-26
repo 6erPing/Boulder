@@ -35,7 +35,7 @@
     return true;
   }
   /* Nach jeder eigenen Änderung */
-  async function neu() { await lade(); zeichne(); app.abgleich.lauf(); }
+  async function neu() { await lade(); zeichne(); app.abgleich.lauf(); Boulder.nachricht.plane(app); }
   /* Ein doppelter Tipp soll nichts doppelt speichern */
   let beschaeftigt = false;
   async function einmal(arbeit) {
@@ -64,6 +64,7 @@
     if (s.art === 'laeuft' || s.art === 'aus' || !app.daten) return;
     if (await lade()) zeichne();
     app.bilder.nachladen();
+    if (s.art === 'fertig') Boulder.nachricht.plane(app);
   }
 
   /* ---------- Wege durch die App ---------- */
