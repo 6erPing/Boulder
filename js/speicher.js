@@ -4,10 +4,11 @@ window.Boulder = window.Boulder || {};
 (() => {
   const fertig = anfrage => new Promise((ok, nein) => { anfrage.onsuccess = () => ok(anfrage.result); anfrage.onerror = () => nein(anfrage.error); });
 
+  /* UUID Version 7: vorne der Zeitpunkt, dahinter Zufall. So lässt sich nach dem Anlegen sortieren. */
   function neueId() {
     const b = crypto.getRandomValues(new Uint8Array(16));
-    b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
-    const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    b[6] = b[6] & 15 | 112; b[8] = b[8] & 63 | 128;
+    const h = Date.now().toString(16).padStart(12, '0') + [...b].slice(6).map(x => x.toString(16).padStart(2, '0')).join('');
     return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
   }
 

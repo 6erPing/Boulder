@@ -11,6 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="Boulder">
 <link rel="icon" href="bilder/symbol.svg">
 <link rel="apple-touch-icon" href="bilder/symbol-180.png">
+<!-- Schrift lädt nebenbei. Ohne Netz startet die App sofort, notfalls mit der Schrift des Geräts. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&display=swap" crossorigin media="print" onload="this.media='all'">
 <link rel="stylesheet" href="stil.css">
 <script>
 /* Das Manifest braucht nur die Fassung im Internet. Lokal geöffnet dürfte der Browser es nicht laden. */
@@ -18,62 +20,24 @@ if (location.protocol.startsWith('http')) document.head.append(Object.assign(doc
 </script>
 </head>
 <body>
-<header class="kopf">
-  <h1>Verbindungstest</h1>
-  <div class="status" id="status" data-art="aus">
-    <span class="punkt" aria-hidden="true"></span>
-    <p id="statustext" role="status"></p>
-    <button class="btn" id="abgleichen" hidden>Abgleichen</button>
-  </div>
-  <button class="btn neu" id="neueversion" hidden>Neue Fassung der App laden</button>
-</header>
-
-<main>
-  <section class="spalte">
-    <form class="box" id="verbinden" hidden>
-      <h2>Mit Google verbinden</h2>
-      <label>Web-App-Adresse oder Verbindungscode
-        <input class="inp" id="adresse" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-      <label id="schluesselfeld">Schlüssel aus dem Blatt „Einrichtung“
-        <input class="inp" id="schluessel" type="password" autocomplete="off"></label>
-      <p class="fehler" id="verbindenfehler" role="alert"></p>
-      <button class="btn p voll">Verbinden</button>
-      <button class="btn voll" type="button" id="abbrechen" hidden>Abbrechen</button>
-    </form>
-
-    <div class="box">
-      <h2>Prüfpunkte auf diesem Gerät</h2>
-      <ul class="punkte" id="punkte"></ul>
-      <button class="link" id="aendern" hidden>Verbindung ändern</button>
-    </div>
-  </section>
-
-  <section class="spalte">
-    <form class="box" id="neu">
-      <h2>Testeintrag</h2>
-      <label>Text
-        <input class="inp" id="text" autocomplete="off" maxlength="2000"></label>
-      <div class="fotos" id="auswahl">
-        <label class="plus">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Fotos
-          <input class="vh" id="dateien" type="file" accept="image/*" multiple>
-        </label>
-      </div>
-      <p class="fehler" id="neufehler" role="alert"></p>
-      <button class="btn p voll" id="hinzu" disabled>Hinzufügen</button>
-    </form>
-
-    <div>
-      <h2 class="listenkopf">Einträge</h2>
-      <ul class="liste" id="liste"></ul>
-    </div>
-  </section>
-</main>
+<nav class="nav" id="nav" aria-label="Bereiche"></nav>
+<main class="haupt" id="haupt"></main>
+<div id="balken"></div>
+<aside class="seite" id="seite" aria-label="Route"></aside>
+<div class="hinweise"><div id="neueversion"></div><div id="meldung" role="status"></div></div>
 
 <script src="js/speicher.js"></script>
 <script src="js/verbindung.js"></script>
 <script src="js/fotos.js"></script>
 <script src="js/abgleich.js"></script>
+<script src="js/routen.js"></script>
+<script src="js/bausteine.js"></script>
+<script src="js/bilder.js"></script>
+<script src="js/fotoleiste.js"></script>
+<script src="js/wand.js"></script>
+<script src="js/routenseite.js"></script>
+<script src="js/formular.js"></script>
+<script src="js/einstellungen.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

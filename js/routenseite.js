@@ -1,0 +1,48 @@
+/* Eine Route mit Fotos, Angaben, Kommentaren, Links und dem Abschrauben */
+window.Boulder = window.Boulder || {};
+(() => {
+  const { el, symbol, griff, knopf, feld, tag, heute, frage, melde } = Boulder.bau, R = Boulder.routen, W = Boulder.wand;
+
+  const linkname = url => { const h = new URL(url).hostname.replace(/^(www|m)\./, ''); return { 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'instagram.com': 'Instagram' }[h] || h; };
+
+  function routenseite(app, r) {
+    const { daten, speicher } = app, fotos = W.fotosVon(daten, r.id), merk = app.zustand.foto;
+    const kommentare = daten.kommentare.filter(k => k.route === r.id).sort((a, b) => b.erstellt_am.localeCompare(a.erstellt_am));
+    const links = r.links.filter(l => R.link(l));
+    let leiste = null;
+    if (fotos.length) leiste = Boulder.fotoleiste.leiste(app.bilder, fotos, {
+      start: merk.route === r.id ? Math.min(merk.i, fotos.length - 1) : 0, wechsel: i => { app.zustand.foto = { route: r.id, i }; },
+      antippen: i => Boulder.fotoleiste.vollbild(app.bilder, fotos, i, j => { if (leiste.isConnected) { Boulder.fotoleiste.zeige(leiste, j, 'sofort'); leiste.firstElementChild.focus({ preventScroll: true }); } })
+    });
+
+    const eingabe = el('textarea', { className: 'inp', id: 'kommentar-' + r.id, maxLength: 5000, oninput: () => { dazu.disabled = !eingabe.value.trim(); } });
+    const dazu = knopf('Kommentar hinzufügen', async () => { const t = eingabe.value; eingabe.value = ''; await R.kommentiere(speicher, r.id, t); app.neu(); }, { disabled: true });
+    const abdatum = el('input', { className: 'inp', type: 'date', id: 'ab-' + r.id, value: heute(), max: heute() });
+
+    const angabe = (name, wert, gross) => el('div', {}, el('div', { className: 'mut' }, name), el('div', { className: gross ? 'gross' : '' }, String(wert)));
+    return el('article', { className: 'route' },
+      el('button', { type: 'button', className: 'zurueck', 'aria-label': 'Route schließen', onclick: () => app.schliesseRoute() }, symbol('kreuz')),
+      leiste || el('div', { className: 'leiste' }, el('div', { className: 'foto keins' }, symbol('kamera'), 'Noch kein Foto')),
+      el('div', { className: 'innen' },
+        el('h2', { className: 'titel', tabIndex: -1 }, griff(W.farbwerte(daten, r), 32), W.name(daten, r)),
+        el('div', { className: 'angaben' }, angabe('Offiziell', r.schwierigkeit, true), angabe('Deine Wertung', r.meine_wertung || '–', true), angabe('Ende', r.ende === 'topout' ? 'Top-Out' : 'Top-Griff'), angabe('Geschraubt', tag(r.geschraubt_am) || 'unbekannt')),
+        links.length > 0 && el('ul', { className: 'links' }, links.map(l => el('li', {}, el('a', { href: l, target: '_blank', rel: 'noopener noreferrer' }, symbol('link'), linkname(l))))),
+        el('section', { className: 'stapel' }, el('h3', { className: 'h3' }, 'Kommentare'),
+          kommentare.map(k => el('div', { className: 'kommentar' }, el('p', {}, k.text), el('div', { className: 'reihe mut' }, el('span', {}, tag(k.erstellt_am)),
+            knopf('Löschen', async () => { await speicher.loesche('Kommentare', k.id); await app.neu(); melde('Kommentar gelöscht', 'Rückgängig', async () => { await speicher.speichere('Kommentare', { id: k.id, geloescht: false }); app.neu(); }); }, { className: 'link', 'aria-label': `Kommentar vom ${tag(k.erstellt_am)} löschen` })))),
+          feld('Neuer Kommentar', eingabe), dazu),
+        el('div', { className: 'box' }, r.abgeschraubt_am
+          ? [el('h3', { className: 'h3' }, `Abgeschraubt am ${tag(r.abgeschraubt_am)}`), knopf('Hängt doch noch', async () => { await R.schraubeAb(speicher, [r.id], null); await app.neu(); melde('Hängt wieder an der Wand'); })]
+          : [el('h3', { className: 'h3' }, 'Hängt gerade'), el('div', { className: 'f2 unten' }, feld('Abgeschraubt am', abdatum), knopf('Abschrauben', async () => {
+            const am = abdatum.value || heute(); await R.schraubeAb(speicher, [r.id], am); await app.neu();
+            melde(`Abgeschraubt am ${tag(am)}`, 'Rückgängig', async () => { await R.schraubeAb(speicher, [r.id], null); app.neu(); });
+          }, { className: 'btn hoch' }))]),
+        el('div', { className: 'f2' }, knopf('Bearbeiten', () => app.geheZu({ seite: 'bearbeiten', route: r.id }), {}, 'stift'), knopf('Löschen', async () => {
+          const n = daten.begehungen.filter(g => g.route === r.id).length;
+          if (await frage({ titel: 'Route löschen?', text: `${W.name(daten, r)} verschwindet mit allen Fotos und Kommentaren${n ? ` und Versuchen aus ${n === 1 ? 'einer Session' : n + ' Sessions'}` : ''}. Hängt sie nur nicht mehr, nimm Abschrauben`, ja: 'Endgültig löschen' }) !== 'ja') return;
+          await R.loesche(speicher, app.daten, r.id); app.schliesseRoute(); await app.neu(); melde('Route gelöscht');
+        }))));
+  }
+
+  Boulder.routenseite = routenseite;
+})();

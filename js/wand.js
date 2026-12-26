@@ -1,0 +1,73 @@
+/* Startseite: Galerie der Routen nach Ort, mit Filtern und dem Abschrauben mehrerer Routen */
+window.Boulder = window.Boulder || {};
+(() => {
+  const { el, symbol, griff, knopf, auswahl, tag, heute } = Boulder.bau, R = Boulder.routen;
+
+  const farbwerte = (daten, r) => r.farben.map(id => daten.farben.find(f => f.id === id)?.farbwert || '#808080');
+  function name(daten, r) {
+    const farben = r.farben.map(id => daten.farben.find(f => f.id === id)?.name).filter(Boolean).join('/');
+    return `${farben || 'Unbekannte Farbe'}, ${daten.orte.find(o => o.id === r.ort)?.name || 'ohne Ort'}`;
+  }
+  const fotosVon = (daten, id) => daten.bilder.filter(b => b.route === id).sort((a, b) => a.reihenfolge - b.reihenfolge);
+
+  function kachel(app, r) {
+    const { daten, zustand: z } = app, foto = fotosVon(daten, r.id)[0], waehlen = !!z.wahl;
+    const flaeche = foto ? el('div', { className: 'foto' }, el('img', { alt: '' })) : el('div', { className: 'foto keins' }, symbol('kamera'), 'Noch kein Foto');
+    if (foto) app.bilder.setze(flaeche.firstChild, foto);
+    return el('button', {
+      type: 'button', id: 'r-' + r.id, className: 'kachel' + (r.abgeschraubt_am ? ' weg' : ''), 'aria-label': `${name(daten, r)}, Schwierigkeit ${r.schwierigkeit}`,
+      'aria-pressed': waehlen ? String(z.wahl.has(r.id)) : null, 'aria-current': !waehlen && app.offen() === r.id && 'true',
+      onclick() { if (!waehlen) return app.oeffneRoute(r.id); z.wahl.has(r.id) ? z.wahl.delete(r.id) : z.wahl.add(r.id); app.zeichne(); }
+    }, flaeche, el('span', { className: 'unter' }, griff(farbwerte(daten, r)), el('span', { className: 'grad' }, String(r.schwierigkeit)),
+      r.abgeschraubt_am && el('span', { className: 'mut' }, `bis ${tag(r.abgeschraubt_am).replace(/\d{4}$/, '')}`)));
+  }
+
+  /* Solange etwas fehlt, führt die Wand Schritt für Schritt dorthin */
+  function anfang(app) {
+    const { daten } = app, schritte = [
+      [app.verbunden, 'Mit Google verbinden', 'verbindung'], [daten.farben.length, 'Farben anlegen', 'farben'], [daten.orte.length, 'Orte anlegen', 'orte']
+    ];
+    return el('div', { className: 'box' }, el('h2', { className: 'h3' }, 'Bevor es losgeht'),
+      el('ul', { className: 'schritte' }, schritte.map(([ok, text, ziel]) => el('li', { className: ok ? 'ok' : '' }, symbol(ok ? 'haken' : 'kreis'), el('span', {}, text, ok && el('span', { className: 'vh' }, ' erledigt')),
+        !ok && knopf(ziel === 'verbindung' ? 'Verbinden' : 'Anlegen', () => app.geheZu({ seite: 'einstellungen', ziel }), { className: 'btn s' })))));
+  }
+
+  function wand(app) {
+    const { daten, zustand: z } = app, bereit = daten.farben.length && daten.orte.length, waehlen = !!z.wahl;
+    const haengt = daten.routen.filter(r => !r.abgeschraubt_am).length, weg = daten.routen.length - haengt;
+    const imReiter = R.gruppen(daten, { weg: z.weg }), g = R.gruppen(daten, z), setze = neu => { Object.assign(z, neu); app.zeichne(); };
+    const kopf = el('div', { className: 'wandkopf' }, el('div', {}, el('h1', { className: 'h' }, waehlen ? 'Abschrauben' : 'Wand'), app.statuszeile()),
+      !waehlen && knopf('', () => app.geheZu({ seite: 'einstellungen' }), { className: 'btn nurhandy eck', 'aria-label': 'Einstellungen' }, 'regler'),
+      !waehlen && (haengt > 0 || bereit > 0) && el('div', { className: 'aktionen' }, haengt > 0 && knopf('Abschrauben', () => { Object.assign(z, { wahl: new Set(), wahlDatum: heute(), weg: false }); app.geheZu({ seite: 'wand', wahl: true }); }, { className: 'btn s' }),
+        bereit > 0 && knopf('Neue Route', () => app.geheZu({ seite: 'neu' }), { className: 'btn p s' }, 'plus')));
+    if (!daten.routen.length) return el('div', {}, kopf, bereit ? el('p', { className: 'mut' }, 'Noch keine Route. Lege deine erste mit „Neue Route“ an') : anfang(app));
+
+    const filter = z.ort || z.farbe || z.grad;
+    const chip = (id, text) => el('button', { type: 'button', id: 'ort-' + id, className: 'chip', 'aria-pressed': String((z.ort || '') === id), onclick: () => setze({ ort: id }) }, text);
+    const reiter = (w, text, n) => el('button', { type: 'button', id: 'reiter-' + (w ? 'weg' : 'da'), 'aria-pressed': String(!!z.weg === w), onclick: () => setze({ weg: w, ort: '' }) }, `${text} (${n})`);
+    return el('div', {}, kopf,
+      waehlen ? el('p', { className: 'sec absatz' }, 'Tippe alle Routen an, die nicht mehr hängen') : el('div', { className: 'reiter' }, reiter(false, 'Hängt', haengt), reiter(true, 'Abgeschraubt', weg)),
+      el('div', { className: 'chips' }, chip('', 'Alle Orte'), imReiter.filter(x => x.id).map(x => chip(x.id, x.name))),
+      el('div', { className: 'f2 filter' },
+        auswahl('Farbe', [['', 'Alle Farben'], ...R.sortiert(daten.farben).map(f => [f.id, f.name])], z.farbe, farbe => setze({ farbe }), { id: 'filterfarbe', farbe: daten.farben.find(f => f.id === z.farbe)?.farbwert }),
+        auswahl('Schwierigkeit', [['', 'Alle Stufen'], ...app.GRADE], z.grad, grad => setze({ grad }), { id: 'filtergrad' })),
+      g.map(x => el('section', { className: 'sektor' }, el('header', {}, el('h2', { className: 'h3' }, x.name), el('span', { className: 'mut' }, x.routen.length === 1 ? '1 Route' : `${x.routen.length} Routen`)),
+        el('div', { className: 'gitter' }, x.routen.map(r => kachel(app, r))))),
+      !g.length && el('div', { className: 'leer' }, el('p', {}, filter ? 'Keine Route passt zu dieser Auswahl' : z.weg ? 'Noch nichts abgeschraubt' : 'Gerade hängt keine Route'), filter && knopf('Filter zurücksetzen', () => setze({ ort: '', farbe: '', grad: '' }))));
+  }
+
+  /* Leiste unten, solange mehrere Routen zum Abschrauben gewählt werden */
+  function wahlleiste(app) {
+    const z = app.zustand;
+    return el('div', { className: 'balken' }, el('div', { className: 'h3' }, `${z.wahl.size} ausgewählt`),
+      knopf('Abbrechen', () => app.zurueck()),
+      el('input', { className: 'inp', type: 'date', id: 'wahldatum', value: z.wahlDatum, max: heute(), 'aria-label': 'Abgeschraubt am', onchange: e => { z.wahlDatum = e.target.value || heute(); } }),
+      knopf('Abschrauben', async () => {
+        const ids = [...z.wahl];
+        await R.schraubeAb(app.speicher, ids, z.wahlDatum); Object.assign(z, { wahl: null, weg: true, ort: '' }); app.zurueck(); await app.neu();
+        Boulder.bau.melde(ids.length === 1 ? '1 Route abgeschraubt' : `${ids.length} Routen abgeschraubt`, 'Rückgängig', async () => { await R.schraubeAb(app.speicher, ids, null); z.weg = false; app.neu(); });
+      }, { className: 'btn p', disabled: !z.wahl.size }));
+  }
+
+  Boulder.wand = { wand, wahlleiste, farbwerte, name, fotosVon };
+})();

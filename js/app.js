@@ -1,182 +1,146 @@
-/* Oberfläche von Schritt 1: verbinden, Testeintrag mit Fotos anlegen, Prüfpunkte ansehen. */
+/* Startet die App und entscheidet, welche Ansicht zu sehen ist.
+   Wo man gerade ist, steht in history.state: { seite, route, ziel, tiefe }. So funktioniert die Zurück-Taste am Handy. */
 (async () => {
-  const { speicher: speicherwerk, verbindung, fotos, abgleich: abgleichwerk } = Boulder;
-  const $ = id => document.getElementById(id);
+  const { el, symbol, knopf, melde } = Boulder.bau, $ = id => document.getElementById(id);
+  const haupt = $('haupt'), seite = $('seite'), balken = $('balken'), breit = matchMedia('(min-width: 900px)');
   const lokal = location.protocol === 'file:';
-
-  function el(name, eigenschaften = {}, ...kinder) {
-    const e = Object.assign(document.createElement(name), eigenschaften);
-    e.append(...kinder.filter(Boolean));
-    return e;
-  }
-  function symbol(pfad) {
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', pfad); s.append(p);
-    return s;
-  }
-  const HAKEN = 'M5 12.5l4.5 4.5L19 7.5', KREIS = 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16', KREUZ = 'M6 6l12 12M18 6L6 18';
-  const zeit = t => new Date(t).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const zahl = (n, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+  const TABELLEN = { routen: 'Routen', bilder: 'Bilder', kommentare: 'Kommentare', farben: 'Farben', orte: 'Orte', begehungen: 'Begehungen' };
 
   let speicher;
-  try { speicher = await speicherwerk.oeffnen(); }
-  catch { $('statustext').textContent = 'Dieser Browser lässt die App nichts speichern. Öffne sie nicht im privaten Modus'; return; }
+  try { speicher = await Boulder.speicher.oeffnen(); }
+  catch { haupt.append(el('p', { className: 'fehler' }, 'Dieser Browser lässt die App nichts speichern. Öffne sie nicht im privaten Modus')); return; }
   navigator.storage?.persist?.().catch(() => {});
 
-  const pruefung = await speicher.einstellung('pruefung') || {};
-  async function geprueft(neu) { Object.assign(pruefung, neu); await speicher.einstellung('pruefung', pruefung); zeigePunkte(); }
+  const app = {
+    speicher, daten: null, verbunden: !!await speicher.einstellung('zugang'), GRADE: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(g => [String(g), g]),
+    zustand: { weg: false, ort: '', farbe: '', grad: '', wahl: null, wahlDatum: '', foto: {}, verbindungAendern: false },
+    zeichne, neu, geheZu, zurueck, oeffneRoute, schliesseRoute, statuszeile, formularWeg, formularFertig,
+    legeAn: tabelle => Boulder.einstellungen.bearbeite(app, tabelle),
+    offen: () => { const s = history.state; return s.seite === 'wand' ? (s.route && route(s.route) ? s.route : breit.matches && !app.zustand.wahl ? ersteRoute() : null) : null; }
+  };
+  const route = id => app.daten.routen.find(r => r.id === id);
+  const ersteRoute = () => Boulder.routen.gruppen(app.daten, app.zustand)[0]?.routen[0].id || null;
 
-  const abgleich = abgleichwerk.starte(speicher, zeigeStatus);
+  /* ---------- Daten ---------- */
+
+  let stand = '', ladung = 0;
+  /* Liest alles vom Gerät. Ergibt true, wenn sich etwas geändert hat. */
+  async function lade() {
+    const nr = ++ladung, daten = {};
+    for (const [k, t] of Object.entries(TABELLEN)) daten[k] = await speicher.alle(t);
+    const neuerStand = JSON.stringify(daten);
+    if (nr !== ladung || neuerStand === stand) return false;
+    stand = neuerStand; app.daten = daten;
+    return true;
+  }
+  /* Nach jeder eigenen Änderung */
+  async function neu() { await lade(); zeichne(); app.abgleich.lauf(); }
 
   /* ---------- Status ---------- */
 
-  function zeigeStatus(s) {
+  function statustext(s) {
     const wartend = s.offen === 1 ? '1 Teil wartet' : `${s.offen} Teile warten`;
-    const text = {
+    return {
       aus: s.offen ? `Nicht verbunden, ${wartend} auf diesem Gerät` : 'Nicht verbunden',
       laeuft: s.offen ? `Wird übertragen, noch ${s.offen}` : 'Wird abgeglichen',
-      fertig: `Alles bei Google gespeichert, ${zeit(s.zuletzt)}`,
-      wartet: navigator.onLine ? s.text : s.offen ? `Kein Netz, ${wartend} auf diesem Gerät` : 'Kein Netz',
+      fertig: 'Bei Google gespeichert, ' + new Date(s.zuletzt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
+      wartet: navigator.onLine && s.grund === 'beschaeftigt' ? s.text : (navigator.onLine ? 'Keine Verbindung zu Google' : 'Kein Netz') + (s.offen ? `, ${wartend} auf diesem Gerät` : ''),
       fehler: s.text
     }[s.art];
-    $('status').dataset.art = s.art;
-    if ($('statustext').textContent !== text) $('statustext').textContent = text;
-    $('abgleichen').hidden = s.art === 'aus';
-    $('abgleichen').disabled = s.art === 'laeuft';
-    if (s.foto && s.foto !== pruefung.foto) geprueft({ foto: s.foto });
-    if (s.art === 'fertig') { if (!pruefung.verbunden) geprueft({ verbunden: s.zuletzt }); zeigeListe(); }
+  }
+  function maleStatus(e, s = app.abgleich.status()) { e.dataset.art = s.art; const t = statustext(s); if (e.lastChild.textContent !== t) e.lastChild.textContent = t; return e; }
+  function statuszeile() { return maleStatus(el('p', { className: 'status' }, el('span', { className: 'punkt', 'aria-hidden': 'true' }), el('span', {}))); }
+
+  async function beiStatus(s) {
+    document.querySelectorAll('.status').forEach(e => maleStatus(e, s));
+    if (s.art === 'laeuft' || s.art === 'aus' || !app.daten) return;
+    if (await lade()) zeichne();
+    app.bilder.nachladen();
   }
 
-  function zeigePunkte() {
-    const sw = !lokal && navigator.serviceWorker?.controller, f = pruefung.foto;
-    const punkte = [
-      [pruefung.verbunden, 'Google antwortet', pruefung.verbunden ? `Zuerst geklappt am ${zeit(pruefung.verbunden)}` : 'Verbinde die App mit deinem Script'],
-      [f, 'Foto kommt an', f ? `${zahl(f.groesse / 1024)} KB in ${zahl(f.ms / 1000, 1)} Sekunden` : 'Lege einen Testeintrag mit Foto an'],
-      lokal ? [true, 'Start ohne Netz', 'Am PC liegen die Dateien auf der Festplatte']
-        : [pruefung.offline, 'Start ohne Netz', pruefung.offline ? `Geklappt am ${zeit(pruefung.offline)}` : sw ? 'Bereit zum Testen: Flugmodus an, App ganz schließen und wieder öffnen' : 'Die App wird noch auf dem Gerät abgelegt']
-    ];
-    $('punkte').replaceChildren(...punkte.map(([ok, titel, text]) => el('li', { className: ok ? 'ok' : '' },
-      symbol(ok ? HAKEN : KREIS), el('span', {}, titel, el('span', { className: 'vh', textContent: ok ? ' erledigt' : ' offen' })), el('p', { textContent: text }))));
+  /* ---------- Wege durch die App ---------- */
+
+  function geheZu(ziel) { $('meldung').replaceChildren(); history.pushState({ ...ziel, tiefe: history.state.tiefe + 1 }, ''); zeichne(); }
+  function ersetze(ziel) { history.replaceState({ ...ziel, tiefe: history.state.tiefe }, ''); zeichne(); }
+  function zurueck() { if (history.state.tiefe > 0) history.back(); else ersetze({ seite: 'wand' }); }
+  function oeffneRoute(id) { app.zustand.foto = {}; (breit.matches || history.state.route ? ersetze : geheZu)({ seite: 'wand', route: id }); }
+  function schliesseRoute() { if (breit.matches) ersetze({ seite: 'wand' }); else zurueck(); }
+  addEventListener('popstate', () => { if (!history.state) history.replaceState({ seite: 'wand', tiefe: 0 }, ''); zeichne(); });
+  breit.addEventListener('change', () => zeichne());
+
+  /* Der Entwurf überlebt das Verlassen, damit ein Tipp auf Zurück nichts kostet */
+  let entwurf = null;
+  function holeFormular(s) {
+    const id = s.seite === 'neu' ? null : s.route;
+    if (!entwurf || entwurf.id !== id) entwurf = { id, form: Boulder.formular(app, id && route(id)) };
+    return entwurf.form;
+  }
+  function formularWeg() { entwurf = null; zurueck(); }
+  async function formularFertig(id, neue) {
+    entwurf = null; app.zustand.foto = {};
+    if (neue) { Object.assign(app.zustand, { weg: false, ort: '', farbe: '', grad: '' }); await lade(); ersetze({ seite: 'wand', route: id }); app.abgleich.lauf(); }
+    else { await lade(); zurueck(); app.abgleich.lauf(); }
+    melde(neue ? 'Route hinzugefügt' : 'Änderungen gespeichert');
   }
 
-  /* ---------- Verbinden ---------- */
+  /* ---------- Zeichnen ---------- */
 
-  async function zeigeVerbinden(offen) {
-    const verbunden = !!await speicher.einstellung('zugang');
-    $('verbinden').hidden = verbunden && !offen;
-    $('abbrechen').hidden = !verbunden;
-    $('aendern').hidden = !verbunden || offen;
+  let zuvor = {};
+  function zeichne() {
+    if (!app.daten) return;
+    let s = history.state;
+    if (s.seite === 'bearbeiten' && !route(s.route)) { ersetze({ seite: 'wand' }); return; }
+    if (s.seite !== 'bearbeiten' && entwurf?.id) entwurf = null;
+    if (!s.wahl) app.zustand.wahl = null;
+    const offen = app.offen(), r = offen && route(offen), ueber = !!r && !breit.matches;
+    const jetzt = { seite: s.seite, route: offen }, gleich = zuvor.seite === jetzt.seite, dieselbe = zuvor.route === offen;
+
+    /* Was gerade eingetippt wird, wo man steht und was den Fokus hat, bleibt beim Neuzeichnen erhalten */
+    const eingaben = [...document.querySelectorAll('#haupt input[id], #haupt textarea[id], #seite input[id], #seite textarea[id]')].filter(e => e.type !== 'file').map(e => [e.id, e.value]);
+    const fokus = document.activeElement?.id, oben = haupt.scrollTop, obenSeite = seite.scrollTop, chips = haupt.querySelector('.chips')?.scrollLeft;
+
+    if (s.seite === 'neu' || s.seite === 'bearbeiten') { const f = holeFormular(s); if (haupt.firstChild !== f) haupt.replaceChildren(f); }
+    else haupt.replaceChildren(s.seite === 'einstellungen' ? Boulder.einstellungen.einstellungen(app) : Boulder.wand.wand(app));
+    seite.replaceChildren(...(r ? [Boulder.routenseite(app, r)] : []));
+    balken.replaceChildren(...(app.zustand.wahl ? [Boulder.wand.wahlleiste(app)] : []));
+    document.body.className = [s.seite === 'wand' && !app.zustand.wahl && app.daten.routen.length ? 'zweispaltig' : '', ueber ? 'ueber' : ''].join(' ');
+    haupt.inert = ueber;
+    document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (s.seite === 'einstellungen' ? 'einstellungen' : 'wand') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+
+    if (gleich && s.seite !== 'neu' && s.seite !== 'bearbeiten') for (const [id, wert] of eingaben) { const e = $(id); if (e && e.value !== wert && e.isConnected && id !== 'wahldatum') { e.value = wert; e.dispatchEvent(new Event('input')); } }
+    if (gleich) { haupt.scrollTop = oben; const c = haupt.querySelector('.chips'); if (c && chips) c.scrollLeft = chips; }
+    else haupt.scrollTop = zuvor.seite === 'wand' ? 0 : s.seite === 'wand' ? wandOben : 0;
+    if (zuvor.seite === 'wand' && !gleich) wandOben = oben;
+    seite.scrollTop = dieselbe ? obenSeite : 0;
+
+    if (ueber && !dieselbe) seite.querySelector('.titel').focus({ preventScroll: true });
+    else if (!ueber && zuvor.ueber) $('r-' + zuvor.route)?.focus({ preventScroll: true });
+    else if (fokus && document.activeElement?.id !== fokus) $(fokus)?.focus({ preventScroll: true });
+    if (s.ziel && !gleich) $('abschnitt-' + s.ziel)?.scrollIntoView({ block: 'start' });
+    zuvor = { ...jetzt, ueber };
   }
-  $('adresse').oninput = () => { $('schluesselfeld').hidden = $('adresse').value.trim().startsWith('BOULDER1'); };
-  $('aendern').onclick = async () => { await zeigeVerbinden(true); $('adresse').focus(); };
-  $('abbrechen').onclick = () => { $('verbindenfehler').textContent = ''; zeigeVerbinden(false); };
-  $('verbinden').onsubmit = async e => {
-    e.preventDefault();
-    const knopf = e.submitter || $('verbinden').querySelector('.p');
-    $('verbindenfehler').textContent = ''; knopf.disabled = true; knopf.textContent = 'Verbindet';
-    try {
-      const { adresse, schluessel } = verbindung.lese($('adresse').value, $('schluessel').value);
-      await abgleich.verbinde(adresse, schluessel);
-      $('verbinden').reset(); $('schluesselfeld').hidden = false;
-      await zeigeVerbinden(false);
-      abgleich.lauf();
-    } catch (f) { $('verbindenfehler').textContent = f.message; }
-    knopf.disabled = false; knopf.textContent = 'Verbinden';
-  };
-
-  /* ---------- Testeintrag ---------- */
-
-  let gewaehlt = [], inArbeit = 0;
-  const pruefeKnopf = () => { $('hinzu').disabled = inArbeit > 0 || !($('text').value.trim() || gewaehlt.length); $('hinzu').textContent = inArbeit ? 'Fotos werden verkleinert' : 'Hinzufügen'; };
-
-  function zeigeAuswahl() {
-    $('auswahl').querySelectorAll('.bild').forEach(b => b.remove());
-    $('auswahl').prepend(...gewaehlt.map((f, i) => {
-      const weg = el('button', { type: 'button', onclick() { URL.revokeObjectURL(f.url); gewaehlt.splice(i, 1); zeigeAuswahl(); } }, symbol(KREUZ));
-      weg.setAttribute('aria-label', `Foto ${i + 1} entfernen`);
-      return el('div', { className: 'bild' }, el('img', { src: f.url, alt: `Foto ${i + 1}` }), weg);
-    }));
-    pruefeKnopf();
-  }
-  $('text').oninput = pruefeKnopf;
-  $('dateien').onchange = async () => {
-    const dateien = [...$('dateien').files]; $('dateien').value = '';
-    $('neufehler').textContent = ''; inArbeit++; pruefeKnopf();
-    for (const d of dateien) {
-      try { const f = await fotos.verkleinere(d); gewaehlt.push({ ...f, url: URL.createObjectURL(f.vorschau) }); }
-      catch (f) { $('neufehler').textContent = `${d.name}: ${f.message}`; }
-    }
-    inArbeit--; zeigeAuswahl();
-  };
-  $('neu').onsubmit = async e => {
-    e.preventDefault();
-    if ($('hinzu').disabled) return;
-    $('hinzu').disabled = true; $('neufehler').textContent = '';
-    try {
-      const eintrag = await speicher.speichere('Test', { text: $('text').value.trim() });
-      for (const [i, f] of gewaehlt.entries()) {
-        const id = speicherwerk.neueId();
-        await speicher.speichere('Bilder', { id, route: eintrag.id, reihenfolge: i });
-        await speicher.legeFoto(id, 'gross', f.gross, true);
-        await speicher.legeFoto(id, 'vorschau', f.vorschau, true);
-      }
-      gewaehlt.forEach(f => URL.revokeObjectURL(f.url)); gewaehlt = []; $('text').value = '';
-      zeigeAuswahl(); await zeigeListe(); abgleich.lauf();
-    } catch (f) { $('neufehler').textContent = `Nicht gespeichert: ${f.message}`; pruefeKnopf(); }
-  };
-
-  /* ---------- Liste ---------- */
-
-  const adressen = new Map();
-  async function vorschau(bild, id) {
-    try {
-      if (!adressen.has(id)) { const b = await abgleich.foto(id, 'vorschau'); if (!b) return; adressen.set(id, URL.createObjectURL(b)); }
-      bild.src = adressen.get(id);
-    } catch { /* noch nicht hochgeladen oder kein Netz, kommt beim nächsten Abgleich */ }
-  }
-
-  let gezeigt = '';
-  async function zeigeListe() {
-    const eintraege = (await speicher.alle('Test')).sort((a, b) => b.geaendert_am.localeCompare(a.geaendert_am));
-    const bilder = (await speicher.alle('Bilder')).sort((a, b) => a.reihenfolge - b.reihenfolge);
-    const stand = JSON.stringify([eintraege, bilder]);
-    if (stand === gezeigt) { $('liste').querySelectorAll('img:not([src])').forEach(b => vorschau(b, b.dataset.id)); return; }
-    gezeigt = stand;
-    $('liste').replaceChildren(...eintraege.map(z => {
-      const dazu = bilder.filter(b => b.route === z.id);
-      return el('li', {},
-        el('p', { textContent: z.text || 'Ohne Text' }),
-        el('small', { textContent: zeit(z.geaendert_am) }),
-        el('button', { className: 'btn', textContent: 'Löschen', async onclick() {
-          for (const b of dazu) await speicher.loesche('Bilder', b.id);
-          await speicher.loesche('Test', z.id); await zeigeListe(); abgleich.lauf();
-        } }),
-        dazu.length > 0 && el('div', { className: 'fotos' }, ...dazu.map((b, i) => {
-          const bild = el('img', { alt: `Foto ${i + 1}` }); bild.dataset.id = b.id; vorschau(bild, b.id);
-          return el('div', {}, bild);
-        })));
-    }));
-    if (!eintraege.length) $('liste').append(el('li', { className: 'leer', textContent: 'Noch keine Einträge' }));
-  }
+  let wandOben = 0;
 
   /* ---------- Start ---------- */
 
-  $('abgleichen').onclick = () => abgleich.lauf();
-  addEventListener('online', () => abgleich.lauf());
-  addEventListener('offline', () => zeigeStatus({ ...abgleich.status(), ...(abgleich.status().art !== 'aus' && { art: 'wartet' }) }));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich.lauf(); });
-  setInterval(() => { if (!document.hidden && abgleich.status().art === 'wartet') abgleich.lauf(); }, 30000);
+  app.abgleich = Boulder.abgleich.starte(speicher, beiStatus);
+  app.bilder = Boulder.bilder.starte(app.abgleich.foto);
+  $('nav').append(el('div', { className: 'marke' }, 'Boulder-App'),
+    ...[['wand', 'wand', 'Wand'], ['einstellungen', 'regler', 'Einstellungen']].map(([ziel, zeichen, text]) => el('button', { type: 'button', 'data-seite': ziel, onclick: () => { if (history.state.seite !== ziel) (ziel === 'wand' ? ersetze : geheZu)({ seite: ziel }); } }, symbol(zeichen), text)));
+
+  addEventListener('online', () => app.abgleich.lauf());
+  addEventListener('offline', () => document.querySelectorAll('.status').forEach(e => { const s = app.abgleich.status(); if (s.art !== 'aus') maleStatus(e, { ...s, art: 'wartet' }); }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) app.abgleich.lauf(); });
+  setInterval(() => { if (!document.hidden && app.abgleich.status().art === 'wartet') app.abgleich.lauf(); }, 30000);
 
   if (!lokal && 'serviceWorker' in navigator) {
     const hatte = navigator.serviceWorker.controller;
-    if (hatte && !navigator.onLine) geprueft({ offline: Date.now() });
-    navigator.serviceWorker.addEventListener('controllerchange', () => { zeigePunkte(); if (hatte) $('neueversion').hidden = false; });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatte) $('neueversion').replaceChildren(knopf('Neue Fassung der App laden', () => location.reload())); });
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-    $('neueversion').onclick = () => location.reload();
   }
 
-  zeigePunkte();
-  await zeigeVerbinden(false);
-  await zeigeListe();
-  abgleich.lauf();
+  history.replaceState({ seite: 'wand', tiefe: 0 }, '');
+  await lade();
+  zeichne();
+  app.abgleich.lauf();
 })();
