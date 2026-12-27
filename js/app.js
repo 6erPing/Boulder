@@ -5,7 +5,7 @@
   const haupt = $('haupt'), seite = $('seite'), balken = $('balken'), breit = matchMedia('(min-width: 900px)');
   const lokal = location.protocol === 'file:';
   const TABELLEN = { routen: 'Routen', bilder: 'Bilder', kommentare: 'Kommentare', farben: 'Farben', orte: 'Orte', begehungen: 'Begehungen', sessions: 'Sessions', uebungen: 'Uebungen', uebungseintraege: 'Uebungseintraege' };
-  const FORMULARE = ['neu', 'bearbeiten'], MIT_ROUTE = ['wand', 'sessions'];
+  const FORMULARE = ['neu', 'bearbeiten'], MIT_ROUTE = ['wand', 'sessions', 'statistik'];
 
   let speicher;
   try { speicher = await Boulder.speicher.oeffnen(); }
@@ -13,10 +13,10 @@
   navigator.storage?.persist?.().catch(() => {});
 
   const app = {
-    speicher, daten: null, verbunden: !!await speicher.einstellung('zugang'), GRADE: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(g => [String(g), g]),
-    zustand: { weg: false, ort: '', farbe: '', grad: '', status: '', wahl: null, wahlDatum: '', foto: {}, verbindungAendern: false, eintrag: Boulder.eintragen.leer(), sessionzahl: 0, nochBis: await speicher.einstellung('nochBis') || {} },
+    speicher, daten: null, tabellen: Object.values(TABELLEN), verbunden: !!await speicher.einstellung('zugang'), GRADE: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(g => [String(g), g]),
+    zustand: { weg: false, ort: '', farbe: '', grad: '', status: '', wahl: null, wahlDatum: '', foto: {}, verbindungAendern: false, eintrag: Boulder.eintragen.leer(), zettel: { ...Boulder.zettel.leer(), ...await speicher.einstellung('zettel') }, vorlage: null, statistik: Boulder.statistikseite.leer(), sessionzahl: 0, nochBis: await speicher.einstellung('nochBis') || {} },
     zeichne, neu, einmal, maleBalken, geheZu, geheTab, zurueck, oeffneRoute, schliesseRoute, statuszeile, formularWeg, formularFertig,
-    legeAn: tabelle => Boulder.einstellungen.bearbeite(app, tabelle),
+    legeAn: (tabelle, name) => Boulder.einstellungen.bearbeite(app, tabelle, null, name),
     offen: () => { const s = history.state; return !MIT_ROUTE.includes(s.seite) ? null : s.route && route(s.route) ? s.route : s.seite === 'wand' && breit.matches && !app.zustand.wahl ? ersteRoute() : null; }
   };
   const route = id => app.daten.routen.find(r => r.id === id);
@@ -86,15 +86,19 @@
   breit.addEventListener('change', () => zeichne());
 
   /* Der Entwurf überlebt das Verlassen, damit ein Tipp auf Zurück nichts kostet */
-  let entwurf = null, ausloeser = '';
+  let entwurf = null, vomZettel = null, ausloeser = '';
   function holeFormular(s) {
+    /* Vom Zettel aus: eigener Entwurf je Zeile, damit eine angefangene Route daneben erhalten bleibt */
+    if (s.fuer === 'zettel') { if (vomZettel?.marke !== s.marke) vomZettel = { marke: s.marke, form: Boulder.formular(app, null, app.zustand.vorlage) }; return vomZettel.form; }
     const id = s.seite === 'neu' ? null : s.route;
     if (!entwurf || entwurf.id !== id) entwurf = { id, form: Boulder.formular(app, id && route(id)) };
     return entwurf.form;
   }
-  function formularWeg() { entwurf = null; zurueck(); }
+  function formularWeg() { if (history.state.fuer === 'zettel') vomZettel = null; else entwurf = null; zurueck(); }
   async function formularFertig(id, neue) {
-    entwurf = null; app.zustand.foto = {};
+    app.zustand.foto = {};
+    if (history.state.fuer === 'zettel') { vomZettel = null; const z = app.zustand.zettel; z.wahl[history.state.marke] = { route: id, neu: true }; await speicher.einstellung('zettel', { text: z.text, wahl: z.wahl }); await lade(); zurueck(); app.abgleich.lauf(); melde('Route hinzugefügt'); return; }
+    entwurf = null;
     if (neue && history.state.fuer === 'eintragen') { Object.assign(app.zustand.eintrag, { farbe: '', grad: '', route: id }); await lade(); zurueck(); app.abgleich.lauf(); }
     else if (neue) { Object.assign(app.zustand, { weg: false, ort: '', farbe: '', grad: '', status: '' }); await lade(); ersetze({ seite: 'wand', route: id }); app.abgleich.lauf(); }
     else { await lade(); zurueck(); app.abgleich.lauf(); }
@@ -107,7 +111,7 @@
   /* Leiste über der Navigation, je nach Ansicht */
   function maleBalken() {
     const s = history.state.seite, d = app.daten;
-    const b = app.zustand.wahl ? Boulder.wand.wahlleiste(app) : s === 'eintragen' ? Boulder.eintragen.leiste(app) : s === 'sessions' || (s === 'wand' && (d.routen.length || d.sessions.length)) ? Boulder.sessionseite.leiste(app) : null;
+    const b = app.zustand.wahl ? Boulder.wand.wahlleiste(app) : s === 'eintragen' ? Boulder.eintragen.leiste(app) : s === 'zettel' ? Boulder.zettelseite.leiste(app) : s === 'sessions' || (s === 'wand' && (d.routen.length || d.sessions.length)) ? Boulder.sessionseite.leiste(app) : null;
     balken.replaceChildren(...(b ? [b] : []));
   }
   const offeneFragen = () => Boulder.sessions.fragen(app.daten, app.zustand.nochBis).map(f => f.art + f.sessions.map(s => s.id)).join();
@@ -125,17 +129,16 @@
     const fokus = document.activeElement?.id, oben = haupt.scrollTop, obenSeite = seite.scrollTop, quer = ['.chips', '.match'].map(k => [k, haupt.querySelector(k)?.scrollLeft]);
 
     if (FORMULARE.includes(s.seite)) { const f = holeFormular(s); if (haupt.firstChild !== f) haupt.replaceChildren(f); }
-    else haupt.replaceChildren(s.seite === 'einstellungen' ? Boulder.einstellungen.einstellungen(app) : s.seite === 'eintragen' ? Boulder.eintragen.seite(app) : s.seite === 'sessions' ? Boulder.sessionseite.seite(app) : Boulder.wand.wand(app));
+    else haupt.replaceChildren(s.seite === 'einstellungen' ? Boulder.einstellungen.einstellungen(app) : s.seite === 'eintragen' ? Boulder.eintragen.seite(app) : s.seite === 'zettel' ? Boulder.zettelseite.seite(app) : s.seite === 'sessions' ? Boulder.sessionseite.seite(app) : s.seite === 'statistik' ? Boulder.statistikseite.seite(app) : Boulder.wand.wand(app));
     seite.replaceChildren(...(r ? [Boulder.routenseite(app, r)] : []));
     maleBalken(); gefragt = offeneFragen();
-    document.body.className = [(s.seite === 'wand' && !app.zustand.wahl && app.daten.routen.length) || (s.seite === 'sessions' && r) ? 'zweispaltig' : '', ueber ? 'ueber' : '', app.zustand.wahl || FORMULARE.includes(s.seite) ? '' : 'mitnav'].join(' ');
+    document.body.className = [(s.seite === 'wand' && !app.zustand.wahl && app.daten.routen.length) || (['sessions', 'statistik'].includes(s.seite) && r) ? 'zweispaltig' : '', ueber ? 'ueber' : '', app.zustand.wahl || FORMULARE.includes(s.seite) ? '' : 'mitnav'].join(' ');
     haupt.inert = balken.inert = $('nav').inert = ueber;
-    document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (FORMULARE.includes(s.seite) ? 'wand' : s.seite) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+    document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (s.seite === 'zettel' || s.fuer === 'zettel' ? 'eintragen' : FORMULARE.includes(s.seite) ? 'wand' : s.seite) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 
     if (gleich && !FORMULARE.includes(s.seite)) for (const [id, wert] of eingaben) { const e = $(id); if (e && e.value !== wert && e.isConnected && id !== 'wahldatum') { e.value = wert; e.dispatchEvent(new Event('input')); } }
     if (gleich) { haupt.scrollTop = oben; for (const [k, x] of quer) { const c = haupt.querySelector(k); if (c && x) c.scrollLeft = x; } }
-    else haupt.scrollTop = zuvor.seite === 'wand' ? 0 : s.seite === 'wand' ? wandOben : 0;
-    if (zuvor.seite === 'wand' && !gleich) wandOben = oben;
+    else { if (zuvor.seite in stelle) stelle[zuvor.seite] = oben; haupt.scrollTop = s.seite === 'wand' || (s.seite === 'zettel' && zuvor.seite === 'neu') ? stelle[s.seite] : 0; }
     seite.scrollTop = dieselbe ? obenSeite : 0;
 
     if (ueber && !dieselbe) seite.querySelector('.titel').focus({ preventScroll: true });
@@ -144,14 +147,14 @@
     if (s.ziel && !gleich) $('abschnitt-' + s.ziel)?.scrollIntoView({ block: 'start' });
     zuvor = { ...jetzt, ueber };
   }
-  let wandOben = 0;
+  const stelle = { wand: 0, zettel: 0 }; // wie weit gescrollt war
 
   /* ---------- Start ---------- */
 
   app.abgleich = Boulder.abgleich.starte(speicher, beiStatus);
   app.bilder = Boulder.bilder.starte(app.abgleich.foto);
   $('nav').append(el('div', { className: 'marke' }, 'Boulder-App'),
-    ...[['wand', 'wand', 'Wand'], ['eintragen', 'plus', 'Eintragen'], ['sessions', 'buch', 'Sessions'], ['einstellungen', 'regler', 'Einstellungen']].map(([ziel, zeichen, text]) => el('button', { type: 'button', 'data-seite': ziel, className: ziel === 'einstellungen' ? 'nurbreit' : '', onclick: () => geheTab(ziel) }, symbol(zeichen), text)));
+    ...[['wand', 'wand', 'Wand'], ['eintragen', 'plus', 'Eintragen'], ['sessions', 'buch', 'Sessions'], ['statistik', 'diagramm', 'Statistik'], ['einstellungen', 'regler', 'Einstellungen']].map(([ziel, zeichen, text]) => el('button', { type: 'button', 'data-seite': ziel, className: ziel === 'einstellungen' ? 'nurbreit' : '', onclick: () => geheTab(ziel) }, symbol(zeichen), text)));
 
   addEventListener('online', () => app.abgleich.lauf());
   addEventListener('offline', () => document.querySelectorAll('.status').forEach(e => { const s = app.abgleich.status(); if (s.art !== 'aus') maleStatus(e, { ...s, art: 'wartet' }); }));

@@ -5,10 +5,10 @@ window.Boulder = window.Boulder || {};
   const { el, symbol, grossGriff, schriftAuf, knopf, feld, auswahl, heute } = Boulder.bau, R = Boulder.routen;
   const NEU = '+';
 
-  function formular(app, route) {
+  function formular(app, route, vorlage) {
     const neueId = Boulder.speicher.neueId, neu = !route;
     const e = neu
-      ? { id: neueId(), neu, farben: [app.zustand.farbe || ''], schwierigkeit: app.zustand.grad || '', meine_wertung: '', ort: app.zustand.ort || '', ende: 'top', geschraubt_am: '', links: [], fotos: [], weg: [], kommentar: '', kommentarId: neueId() }
+      ? { id: neueId(), neu, farben: [app.zustand.farbe || ''], schwierigkeit: app.zustand.grad || '', meine_wertung: '', ort: app.zustand.ort || '', ende: 'top', geschraubt_am: '', links: [], fotos: [], weg: [], kommentar: '', kommentarId: neueId(), ...vorlage, ...(vorlage && { farben: [...vorlage.farben] }) }
       : { ...route, neu, farben: [...route.farben], links: [...route.links], fotos: Boulder.wand.fotosVon(app.daten, route.id).map(b => ({ id: b.id, reihenfolge: b.reihenfolge })), weg: [], kommentar: '', kommentarId: neueId() };
     let linkfelder = e.links.length ? [...e.links] : [''], inArbeit = 0, speichert = false;
 
@@ -80,7 +80,7 @@ window.Boulder = window.Boulder || {};
         ort, auswahl('Deine Wertung', [['', 'Noch keine'], ...zahlen], e.meine_wertung, w => { e.meine_wertung = w; }, { id: 'wertung' }),
         auswahl('Ende', [['top', 'Top-Griff'], ['topout', 'Top-Out']], e.ende, w => { e.ende = w; }, { id: 'ende' }), feld('Geschraubt am, optional', datum)),
       el('div', {}, el('span', { className: 'lab' }, 'Fotos'), fotos),
-      neu && feld('Kommentar, optional', el('textarea', { className: 'inp', id: 'kommentar', maxLength: 5000, oninput: ev => { e.kommentar = ev.target.value; } })),
+      neu && feld('Kommentar, optional', el('textarea', { className: 'inp', id: 'kommentar', value: e.kommentar, maxLength: 5000, oninput: ev => { e.kommentar = ev.target.value; } })),
       links, el('div', { className: 'stapel' }, fehler, fertig, hinweis));
     maleKopf(); maleFarben(); maleOrt(); maleFotos(); maleLinks(); pruefe();
     return form;

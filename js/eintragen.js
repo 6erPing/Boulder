@@ -39,6 +39,14 @@ window.Boulder = window.Boulder || {};
       knopf('Hinzufügen', () => fuegeHinzu(app), { className: 'btn p voll', id: 'dazu', disabled: a.fehlt.length > 0 }));
   }
 
+  /* Route mit Foto zum Antippen */
+  function kachel(app, r, gewaehlt, onclick, vorsilbe = 'm-') {
+    const { daten } = app, foto = Boulder.wand.fotosVon(daten, r.id)[0], f = el('div', { className: 'foto' + (foto ? '' : ' keins') }, foto ? el('img', { alt: '' }) : symbol('kamera'));
+    if (foto) app.bilder.setze(f.firstChild, foto);
+    return el('button', { type: 'button', id: vorsilbe + r.id, 'aria-pressed': String(gewaehlt), 'aria-label': `${Boulder.wand.name(daten, r)}, Schwierigkeit ${r.schwierigkeit}`, onclick },
+      f, el('span', { className: 'reihe' }, griff(Boulder.wand.farbwerte(daten, r), 20), el('span', { className: 'grad' }, String(r.schwierigkeit))), el('span', { className: 'kurz mut' }, daten.orte.find(o => o.id === r.ort)?.name || 'Ohne Ort'));
+  }
+
   function seite(app) {
     const { daten, zustand } = app, e = zustand.eintrag, a = auswertung(app), istRoute = e.tab === 'route', setze = neu => { Object.assign(e, neu, { meldung: null }); app.zeichne(); };
     const farbe = istRoute && a.route && Boulder.wand.farbwerte(daten, a.route)[0], vorn = farbe && schriftAuf(farbe);
@@ -47,17 +55,11 @@ window.Boulder = window.Boulder || {};
     const kopf = el('div', { className: 'feldkopf flach', style: farbe ? `--h:${farbe};--o:${vorn};--ob:${vorn === '#ffffff' ? '#171717' : '#ffffff'}` : null }, el('h1', { className: 'vh' }, 'Eintragen'),
       el('div', { className: 'reihe' }, istRoute && a.route && el('span', { className: 'riese' }, String(a.route.schwierigkeit)), Boulder.sessionseite.lauf(app)));
 
-    const kachel = r => {
-      const foto = Boulder.wand.fotosVon(daten, r.id)[0], f = el('div', { className: 'foto' + (foto ? '' : ' keins') }, foto ? el('img', { alt: '' }) : symbol('kamera'));
-      if (foto) app.bilder.setze(f.firstChild, foto);
-      return el('button', { type: 'button', id: 'm-' + r.id, 'aria-pressed': String(a.route === r), 'aria-label': `${Boulder.wand.name(daten, r)}, Schwierigkeit ${r.schwierigkeit}`, onclick: () => setze({ route: a.route === r ? '' : r.id }) },
-        f, el('span', { className: 'reihe' }, griff(Boulder.wand.farbwerte(daten, r), 20), el('span', { className: 'grad' }, String(r.schwierigkeit))), el('span', { className: 'kurz mut' }, daten.orte.find(o => o.id === r.ort)?.name || 'Ohne Ort'));
-    };
     const zurRoute = () => app.geheZu({ seite: 'neu', fuer: 'eintragen' }), filter = e.farbe || e.grad;
     const teilRoute = () => [
       el('div', { className: 'f2' }, auswahl('Farbe', [['', 'Alle'], ...R.sortiert(daten.farben).map(f => [f.id, f.name])], e.farbe, w => setze({ farbe: w }), { id: 'eintragfarbe', farbe: daten.farben.find(f => f.id === e.farbe)?.farbwert }),
         auswahl('Schwierigkeit', [['', 'Alle'], ...app.GRADE], e.grad, w => setze({ grad: w }), { id: 'eintraggrad' })),
-      a.passende.length ? el('div', {}, el('span', { className: 'lab' }, 'Welche Route?'), el('div', { className: 'match' }, a.passende.map(kachel)), knopf('Neue Route', zurRoute, { className: 'link' }, 'plus'))
+      a.passende.length ? el('div', {}, el('span', { className: 'lab' }, 'Welche Route?'), el('div', { className: 'match' }, a.passende.map(r => kachel(app, r, a.route === r, () => setze({ route: a.route === r ? '' : r.id })))), knopf('Neue Route', zurRoute, { className: 'link' }, 'plus'))
         : el('div', { className: 'leer' }, el('p', {}, filter ? 'Keine Route passt zu dieser Auswahl' : 'Noch keine Route angelegt'), el('div', { className: 'reihe umbruch' }, knopf('Neue Route', zurRoute, {}, 'plus'), filter && knopf('Filter zurücksetzen', () => setze({ farbe: '', grad: '' })))),
       el('div', { className: 'zaehler' }, knopf('', () => setze({ versuche: e.versuche - 1 }), { id: 'weniger', 'aria-label': 'Ein Versuch weniger', disabled: e.versuche < 2 }, 'minus'), el('p', { className: 'grad', 'aria-live': 'polite' }, S.versuche(e.versuche)),
         knopf('', () => setze({ versuche: e.versuche + 1 }), { id: 'mehr', 'aria-label': 'Ein Versuch mehr', disabled: e.versuche > 98 }, 'plus')),
@@ -79,7 +81,8 @@ window.Boulder = window.Boulder || {};
       !e.mehr && alle.length > zeigen.length && knopf('Ältere', () => setze({ mehr: true }), { className: 'link' }))
       : el('div', { className: 'leer' }, el('p', {}, 'Noch keine Session. Starte oben eine oder trage eine nach'), knopf('Session nachtragen', () => Boulder.sessionseite.fenster(app, 'nachtragen'))));
 
-    return el('div', { className: 'formular' }, kopf, Boulder.sessionseite.fragebox(app), zweier('tab-', [['route', 'Route'], ['uebung', 'Übung']], e.tab, tab => setze({ tab })), istRoute ? teilRoute() : teilUebung(), wohin, app.statuszeile());
+    return el('div', { className: 'formular' }, kopf, Boulder.sessionseite.fragebox(app), zweier('tab-', [['route', 'Route'], ['uebung', 'Übung']], e.tab, tab => setze({ tab })), istRoute ? teilRoute() : teilUebung(), wohin,
+      el('div', { className: 'zumzettel' }, knopf('Notizen vom Zettel übertragen', () => app.geheZu({ seite: 'zettel' }), { className: 'link', id: 'zumzettel' }, 'stift'), app.statuszeile()));
   }
 
   /* Von einer Routenseite oder nach dem Nachtragen hierher */
@@ -89,5 +92,5 @@ window.Boulder = window.Boulder || {};
     document.getElementById('m-' + route)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
   }
 
-  Boulder.eintragen = { seite, leiste, leer, oeffne };
+  Boulder.eintragen = { seite, leiste, leer, oeffne, kachel };
 })();

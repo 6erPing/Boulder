@@ -5,9 +5,9 @@ window.Boulder = window.Boulder || {};
   const ART = { Farben: ['farben', 'Farbe', 'Neue Farbe'], Orte: ['orte', 'Ort', 'Neuer Ort'], Uebungen: ['uebungen', 'Übung', 'Neue Übung'] };
 
   /* Fenster zum Anlegen oder Ändern. Ergibt die ID oder null. */
-  async function bearbeite(app, tabelle, eintrag) {
+  async function bearbeite(app, tabelle, eintrag, vorschlag = '') {
     const [schluessel, , neuTitel] = ART[tabelle], liste = app.daten[schluessel], n = eintrag ? R.benutzt(app.daten, eintrag.id) : 0;
-    const name = el('input', { className: 'inp', id: 'name', value: eintrag?.name || '', maxLength: 40, autocomplete: 'off' });
+    const name = el('input', { className: 'inp', id: 'name', value: eintrag?.name || vorschlag, maxLength: 40, autocomplete: 'off' });
     const farbe = tabelle === 'Farben' && el('input', { className: 'inp farbwahl', id: 'farbwert', type: 'color', value: eintrag?.farbwert || '#2560c4' });
     let einheit = eintrag?.einheit || Boulder.sessions.EINHEITEN[0];
     const masse = tabelle === 'Uebungen' && !n && auswahl('Gemessen in', Boulder.sessions.EINHEITEN.map(x => [x, x]), einheit, w => { einheit = w; }, { id: 'einheit' });
@@ -70,7 +70,7 @@ window.Boulder = window.Boulder || {};
       verwaltung(app, 'Farben', 'Farben', 'Neue Farbe', 'Lege die Farben an, die es in deiner Halle gibt'),
       verwaltung(app, 'Orte', 'Orte', 'Neuer Ort', 'Ein Ort ist ein Teil deiner Halle, zum Beispiel Pilz, Dach oder Platte'),
       verwaltung(app, 'Uebungen', 'Übungen', 'Neue Übung', 'Für Werte nebenbei, zum Beispiel Klimmzüge oder Hängen in Sekunden'),
-      app.verbunden && verbindung(app), Boulder.nachricht.abschnitt(app));
+      app.verbunden && verbindung(app), Boulder.nachricht.abschnitt(app), Boulder.sicherung.abschnitt(app));
   }
 
   Boulder.einstellungen = { einstellungen, bearbeite };
