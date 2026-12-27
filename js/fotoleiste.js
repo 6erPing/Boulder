@@ -18,7 +18,7 @@ window.Boulder = window.Boulder || {};
   function leiste(bilder, fotos, { start = 0, wechsel, antippen } = {}) {
     const bahn = el('div', { className: 'bahn', tabIndex: 0, role: 'group', 'aria-label': 'Fotos' }, fotos.map((f, i) => {
       const img = el('img', { alt: `Foto ${i + 1}`, draggable: false }); bilder.setze(img, f, 'gross');
-      return el('div', { className: 'foto', onclick: antippen && (() => antippen(i)) }, img);
+      return el('div', { className: 'foto', onclick: antippen && (() => antippen(i)) }, img, Boulder.griffbild.ueber(img, f, antippen ? 'slice' : 'meet'));
     }));
     const l = el('div', { className: 'leiste' }, bahn, fotos.length > 1 && [
       el('button', { type: 'button', className: 'pfeil vor', 'aria-label': 'Vorheriges Foto', onclick: () => zeige(l, +l.dataset.i - 1, 'sanft') }, symbol('links')),
@@ -52,7 +52,7 @@ window.Boulder = window.Boulder || {};
 
   function vollbild(bilder, fotos, start, danach = () => {}) {
     const l = leiste(bilder, fotos, { start });
-    const d = el('dialog', { className: 'vollbild', 'aria-label': 'Foto groß' }, l, el('button', { type: 'button', className: 'zu', 'aria-label': 'Schließen', onclick: () => d.close() }, symbol('kreuz')));
+    const d = el('dialog', { className: 'vollbild', 'aria-label': 'Foto groß' }, l, el('button', { type: 'button', className: 'zu', 'aria-label': 'Schließen', onclick: () => d.close() }, symbol('kreuz')), fotos.some(f => f.griffe?.length) && Boulder.griffbild.schalter('auffoto'));
     d.onclose = () => { const i = +l.dataset.i; d.remove(); danach(i); };
     document.body.append(d); d.showModal(); l.firstElementChild.focus({ preventScroll: true });
   }

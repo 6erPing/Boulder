@@ -77,5 +77,5 @@ window.Boulder = window.Boulder || {};
     m.replaceChildren(el('div', {}, el('span', {}, text), knopfText && el('button', { type: 'button', onclick() { weg(); aktion(); } }, knopfText)));
   }
 
-  Boulder.bau = { el, symbol, griff, grossGriff, schriftAuf, knopf, feld, auswahl, heute, tag, frage, melde };
+  Boulder.bau = { el, svg, symbol, griff, grossGriff, schriftAuf, knopf, feld, auswahl, heute, tag, frage, melde };
 })();

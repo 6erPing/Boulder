@@ -11,10 +11,14 @@ window.Boulder = window.Boulder || {};
     const verlauf = [...R.stand(daten).get(r.id).sessions.values()].map(v => ({ v, s: daten.sessions.find(s => s.id === v.session) })).sort((a, b) => Boulder.zeit.ms(b.s.start) - Boulder.zeit.ms(a.s.start));
     const links = r.links.filter(l => R.link(l));
     let leiste = null;
+    /* Gehört zum gerade gezeigten Foto */
+    const griffe = el('div', { className: 'f2' }), maleGriffe = i => { const mit = fotos[i].griffe?.length; griffe.replaceChildren(knopf(mit ? 'Griffe ändern' : 'Griffe antippen', () => Boulder.griffbild.oeffne(app, fotos[i])), ...(mit ? [Boulder.griffbild.schalter('btn')] : [])); };
     if (fotos.length) leiste = Boulder.fotoleiste.leiste(app.bilder, fotos, {
-      start: merk.route === r.id ? Math.min(merk.i, fotos.length - 1) : 0, wechsel: i => { app.zustand.foto = { route: r.id, i }; },
+      start: merk.route === r.id ? Math.min(merk.i, fotos.length - 1) : 0, wechsel: i => { if (app.zustand.foto.route === r.id && app.zustand.foto.i === i && griffe.firstChild) return; app.zustand.foto = { route: r.id, i }; maleGriffe(i); },
       antippen: i => Boulder.fotoleiste.vollbild(app.bilder, fotos, i, j => { if (leiste.isConnected) { Boulder.fotoleiste.zeige(leiste, j, 'sofort'); leiste.firstElementChild.focus({ preventScroll: true }); } })
     });
+
+    if (fotos.length) maleGriffe(merk.route === r.id ? Math.min(merk.i, fotos.length - 1) : 0);
 
     const eingabe = el('textarea', { className: 'inp', id: 'kommentar-' + r.id, maxLength: 5000, oninput: () => { dazu.disabled = !eingabe.value.trim(); } });
     const dazu = knopf('Kommentar hinzufügen', async () => { const t = eingabe.value; eingabe.value = ''; await R.kommentiere(speicher, r.id, t); app.neu(); }, { disabled: true });
@@ -27,6 +31,7 @@ window.Boulder = window.Boulder || {};
       el('div', { className: 'innen' },
         el('h2', { className: 'titel', tabIndex: -1 }, griff(W.farbwerte(daten, r), 32), W.name(daten, r)),
         !r.abgeschraubt_am && knopf('Versuche eintragen', () => Boulder.eintragen.oeffne(app, { route: r.id }), { className: 'btn p voll' }),
+        fotos.length > 0 && griffe,
         el('div', { className: 'angaben' }, angabe('Offiziell', r.schwierigkeit, true), angabe('Deine Wertung', r.meine_wertung || '–', true), angabe('Ende', r.ende === 'topout' ? 'Top-Out' : 'Top-Griff'), angabe('Geschraubt', tag(r.geschraubt_am) || 'unbekannt')),
         links.length > 0 && el('ul', { className: 'links' }, links.map(l => el('li', {}, el('a', { href: l, target: '_blank', rel: 'noopener noreferrer' }, symbol('link'), linkname(l))))),
         el('section', {}, el('h3', { className: 'h3 absatz' }, !verlauf.length ? 'Noch in keiner Session geklettert' : verlauf.length === 1 ? 'In 1 Session geklettert' : `In ${verlauf.length} Sessions geklettert`),

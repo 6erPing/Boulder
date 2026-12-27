@@ -2,7 +2,7 @@
    status().art: aus (nicht verbunden), laeuft, fertig, wartet (kein Netz), fehler */
 window.Boulder = window.Boulder || {};
 (() => {
-  const PAKET = 100, SCRIPT_VERSION = 1;
+  const PAKET = 100, SCRIPT_VERSION = 1, MIT_GRIFFEN = 2; // ab dieser Fassung speichert das Script auch Griffe
   const { rufe, Fehler } = Boulder.verbindung;
 
   const alsText = blob => new Promise((ok, nein) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1]); l.onerror = () => nein(l.error); l.readAsDataURL(blob); });
@@ -18,10 +18,23 @@ window.Boulder = window.Boulder || {};
         const paket = (await speicher.offene()).filter(o => !o.grund).slice(0, PAKET), seit = await speicher.einstellung('stand') || 0;
         const a = await rufe(zugang, 'abgleich', { seit, aenderungen: paket.map(({ tabelle, zeile }) => ({ tabelle, zeile })) });
         await speicher.uebernehme({ gesendet: paket, ...a });
+        if (await griffeNachreichen(a.version || 1)) continue;
         setze({ art: 'laeuft', offen: await zaehle() });
         if (paket.length < PAKET) return;
       }
     }
+
+    /* Griffe, die ein altes Script verworfen hat, gehen nach seiner Erneuerung noch einmal raus */
+    async function griffeNachreichen(version) {
+      const bisher = await speicher.einstellung('scriptFassung'); // leer: vor dem ersten Abgleich
+      if (bisher === version) return false;
+      const mit = version >= MIT_GRIFFEN && (bisher || 1) < MIT_GRIFFEN ? (await speicher.alle('Bilder')).filter(b => b.griffe?.length) : [];
+      for (const b of mit) await speicher.speichere('Bilder', { id: b.id });
+      await speicher.einstellung('scriptFassung', version);
+      return mit.length > 0;
+    }
+    /* Bleiben Griffe vorerst nur auf diesem Gerät? */
+    const griffeNurHier = async () => !!await speicher.einstellung('zugang') && (await speicher.einstellung('scriptFassung') || MIT_GRIFFEN) < MIT_GRIFFEN;
 
     async function fotos(zugang) {
       /* Erst die Fotos lesen, dann die Einträge: Der Eintrag wird immer vor seinem Foto gespeichert,
@@ -80,7 +93,7 @@ window.Boulder = window.Boulder || {};
       return blob;
     }
 
-    return { lauf, verbinde, foto, status: () => status };
+    return { lauf, verbinde, foto, griffeNurHier, status: () => status };
   }
 
   Boulder.abgleich = { starte };

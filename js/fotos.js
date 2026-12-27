@@ -33,5 +33,5 @@ window.Boulder = window.Boulder || {};
     return { gross, vorschau };
   }
 
-  Boulder.fotos = { verkleinere };
+  Boulder.fotos = { verkleinere, lade, male };
 })();

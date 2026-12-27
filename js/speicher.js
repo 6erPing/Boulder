@@ -66,7 +66,8 @@ window.Boulder = window.Boulder || {};
         for (const { tabelle, zeile } of zeilen) {
           const da = await fertig(l.zeilen.get([tabelle, zeile.id]));
           if (da && da.zeile.geaendert_am > zeile.geaendert_am) continue;
-          l.zeilen.put({ tabelle, id: zeile.id, zeile });
+          /* Felder, die ein älteres Google Script noch nicht kennt, bleiben auf dem Gerät erhalten */
+          l.zeilen.put({ tabelle, id: zeile.id, zeile: { ...da?.zeile, ...zeile } });
           l.offen.delete([tabelle, zeile.id]);
         }
         l.einstellungen.put(stand, 'stand');
