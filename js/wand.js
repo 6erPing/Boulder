@@ -39,6 +39,7 @@ window.Boulder = window.Boulder || {};
     const kopf = el('div', { className: 'wandkopf' }, el('div', {}, el('h1', { className: 'h' }, waehlen ? 'Abschrauben' : 'Wand'), app.statuszeile()),
       !waehlen && knopf('', () => app.geheZu({ seite: 'einstellungen' }), { className: 'btn nurhandy eck', 'aria-label': 'Einstellungen' }, 'regler'),
       !waehlen && (haengt > 0 || bereit > 0) && el('div', { className: 'aktionen' }, haengt > 0 && knopf('Abschrauben', () => { Object.assign(z, { wahl: new Set(), wahlDatum: heute(), weg: false }); app.geheZu({ seite: 'wand', wahl: true }); }, { className: 'btn s' }),
+        bereit > 0 && knopf('Scannen', () => Boulder.scan.oeffne(app, app.neueRouteMit), { className: 'btn s' }),
         bereit > 0 && knopf('Neue Route', () => app.geheZu({ seite: 'neu' }), { className: 'btn p s' }, 'plus')));
     if (!daten.routen.length) return el('div', {}, kopf, bereit ? el('p', { className: 'mut' }, 'Noch keine Route. Lege deine erste mit „Neue Route“ an') : anfang(app));
 

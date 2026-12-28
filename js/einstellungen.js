@@ -70,7 +70,7 @@ window.Boulder = window.Boulder || {};
       verwaltung(app, 'Farben', 'Farben', 'Neue Farbe', 'Lege die Farben an, die es in deiner Halle gibt'),
       verwaltung(app, 'Orte', 'Orte', 'Neuer Ort', 'Ein Ort ist ein Teil deiner Halle, zum Beispiel Pilz, Dach oder Platte'),
       verwaltung(app, 'Uebungen', 'Übungen', 'Neue Übung', 'Für Werte nebenbei, zum Beispiel Klimmzüge oder Hängen in Sekunden'),
-      app.verbunden && verbindung(app), Boulder.nachricht.abschnitt(app), Boulder.sicherung.abschnitt(app));
+      Boulder.griffbild.abschnitt(app), app.verbunden && verbindung(app), Boulder.nachricht.abschnitt(app), Boulder.sicherung.abschnitt(app));
   }
 
   Boulder.einstellungen = { einstellungen, bearbeite };

@@ -24,14 +24,17 @@ window.Boulder = window.Boulder || {};
 
   const alsJpeg = (flaeche, guete) => new Promise((ok, nein) => flaeche.toBlob(b => b ? ok(b) : nein(new Error('Das Bild konnte nicht verkleinert werden')), 'image/jpeg', guete));
 
-  async function verkleinere(datei) {
-    const bild = await lade(datei), flaeche = male(bild, 1600);
+  /* seite: längere Seite des großen Bildes, ziel: angestrebte Dateigröße, klein: längere Seite der Vorschau */
+  async function packe(bild, seite, ziel, klein) {
+    const flaeche = male(bild, seite);
     let gross;
-    for (const guete of [.82, .72, .62, .5]) { gross = await alsJpeg(flaeche, guete); if (gross.size <= ZIEL) break; }
-    const vorschau = await alsJpeg(male(bild, 400), .78);
-    bild.close?.();
-    return { gross, vorschau };
+    for (const guete of [.82, .72, .62, .5]) { gross = await alsJpeg(flaeche, guete); if (gross.size <= ziel) break; }
+    return { gross, vorschau: await alsJpeg(male(bild, klein), .78) };
+  }
+  async function verkleinere(datei) {
+    const bild = await lade(datei);
+    try { return await packe(bild, 1600, ZIEL, 400); } finally { bild.close?.(); }
   }
 
-  Boulder.fotos = { verkleinere, lade, male };
+  Boulder.fotos = { verkleinere, packe, lade, male };
 })();

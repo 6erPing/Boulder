@@ -16,7 +16,7 @@
   const app = {
     speicher, daten: null, tabellen: Object.values(TABELLEN), verbunden: !!await speicher.einstellung('zugang'), GRADE: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(g => [String(g), g]),
     zustand: { weg: false, ort: '', farbe: '', grad: '', status: '', wahl: null, wahlDatum: '', foto: {}, verbindungAendern: false, eintrag: Boulder.eintragen.leer(), zettel: { ...Boulder.zettel.leer(), ...await speicher.einstellung('zettel') }, vorlage: null, statistik: Boulder.statistikseite.leer(), sessionzahl: 0, nochBis: await speicher.einstellung('nochBis') || {} },
-    zeichne, neu, einmal, maleBalken, geheZu, geheTab, zurueck, oeffneRoute, schliesseRoute, statuszeile, formularWeg, formularFertig,
+    zeichne, neu, einmal, maleBalken, geheZu, geheTab, zurueck, oeffneRoute, schliesseRoute, statuszeile, formularWeg, formularFertig, neueRouteMit,
     legeAn: (tabelle, name) => Boulder.einstellungen.bearbeite(app, tabelle, null, name),
     offen: () => { const s = history.state; return !MIT_ROUTE.includes(s.seite) ? null : s.route && route(s.route) ? s.route : s.seite === 'wand' && breit.matches && !app.zustand.wahl ? ersteRoute() : null; }
   };
@@ -96,6 +96,8 @@
     return entwurf.form;
   }
   function formularWeg() { if (history.state.fuer === 'zettel') vomZettel = null; else entwurf = null; zurueck(); }
+  /* Nach dem Scannen an der Wand. Eine angefangene Route bleibt erhalten und bekommt das Bild dazu. */
+  function neueRouteMit(foto, ton) { const angefangen = entwurf?.id === null; geheZu({ seite: 'neu' }); haupt.firstChild.nimm(foto, ton); if (angefangen) melde('Bild zur angefangenen Route hinzugefügt'); }
   async function formularFertig(id, neue) {
     app.zustand.foto = {};
     if (history.state.fuer === 'zettel') { vomZettel = null; const z = app.zustand.zettel; z.wahl[history.state.marke] = { route: id, neu: true }; await speicher.einstellung('zettel', { text: z.text, wahl: z.wahl }); await lade(); zurueck(); app.abgleich.lauf(); melde('Route hinzugefügt'); return; }

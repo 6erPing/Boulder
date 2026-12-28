@@ -9,11 +9,12 @@ window.Boulder = window.Boulder || {};
     const neueId = Boulder.speicher.neueId, neu = !route;
     const e = neu
       ? { id: neueId(), neu, farben: [app.zustand.farbe || ''], schwierigkeit: app.zustand.grad || '', meine_wertung: '', ort: app.zustand.ort || '', ende: 'top', geschraubt_am: '', links: [], fotos: [], weg: [], kommentar: '', kommentarId: neueId(), ...vorlage, ...(vorlage && { farben: [...vorlage.farben] }) }
-      : { ...route, neu, farben: [...route.farben], links: [...route.links], fotos: Boulder.wand.fotosVon(app.daten, route.id).map(b => ({ id: b.id, reihenfolge: b.reihenfolge })), weg: [], kommentar: '', kommentarId: neueId() };
+      : { ...route, neu, farben: [...route.farben], links: [...route.links], fotos: Boulder.wand.fotosVon(app.daten, route.id).map(b => ({ id: b.id, reihenfolge: b.reihenfolge, griffe: b.griffe })), weg: [], kommentar: '', kommentarId: neueId() };
+    let farbeGewaehlt = !neu || !!vorlage?.farben[0]; // sonst darf ein Scan die Farbe vorschlagen
     let linkfelder = e.links.length ? [...e.links] : [''], inArbeit = 0, speichert = false;
 
     /* Teile, die sich nach einer Eingabe ändern */
-    const kopf = el('div', { className: 'feldkopf' }), farben = el('div', { className: 'stapel' }), ort = el('div'), fotos = el('div', { className: 'fotos' }), links = el('div', { className: 'stapel' });
+    const kopf = el('div', { className: 'feldkopf' }), farben = el('div', { className: 'stapel' }), ort = el('div'), fotos = el('div', { className: 'fotos' }), fototext = el('p', { className: 'mut' }, 'Tippe ein Foto an, um die Griffe der Route zu markieren'), links = el('div', { className: 'stapel' });
     const fehler = el('p', { className: 'fehler', role: 'alert' }), hinweis = el('p', { className: 'mut' }), fertig = el('button', { className: 'btn p voll' });
 
     const sichtbar = (liste, ...auch) => R.sortiert(liste).filter(x => !x.ausgeblendet || auch.includes(x.id)).map(x => [x.id, x.name]);
@@ -29,7 +30,7 @@ window.Boulder = window.Boulder || {};
         const werte = sichtbar(app.daten.farben, id).filter(([x]) => x === id || !e.farben.includes(x));
         return auswahl(i ? 'Weitere Farbe' : 'Farbe', [['', i ? 'Entfernen' : 'Wählen'], ...werte, [NEU, 'Neue Farbe anlegen']], id, async wert => {
           if (wert === NEU) wert = await app.legeAn('Farben') || id;
-          if (!wert && i) e.farben.splice(i, 1); else e.farben[i] = wert;
+          farbeGewaehlt = true; if (!wert && i) e.farben.splice(i, 1); else e.farben[i] = wert;
           maleFarben(); maleKopf(); pruefe();
         }, { id: 'farbe' + i, farbe: app.daten.farben.find(f => f.id === id)?.farbwert });
       }), e.farben.length < 3 && e.farben.every(Boolean) && sichtbar(app.daten.farben).some(([x]) => !e.farben.includes(x))
@@ -43,10 +44,19 @@ window.Boulder = window.Boulder || {};
     function maleFotos() {
       fotos.replaceChildren(...e.fotos.map((f, i) => {
         const img = el('img', { alt: `Foto ${i + 1}` }); app.bilder.setze(img, f);
-        return el('div', {}, el('button', { type: 'button', className: 'ansehen', 'aria-label': `Foto ${i + 1} groß ansehen`, onclick: () => Boulder.fotoleiste.vollbild(app.bilder, e.fotos, i) }, img),
+        return el('div', {}, el('button', { type: 'button', className: 'ansehen', 'aria-label': `Foto ${i + 1} groß ansehen`, onclick: () => Boulder.fotoleiste.vollbild(app.bilder, e.fotos, i, undefined, ['Griffe antippen', markiere]) }, img, Boulder.griffbild.ueber(img, f, 'slice')),
           el('button', { type: 'button', className: 'raus', 'aria-label': `Foto ${i + 1} entfernen`, onclick() { e.fotos.splice(i, 1); if (!f.gross) e.weg.push(f.id); maleFotos(); } }, symbol('kreuz')));
-      }), el('label', { className: 'plus' }, symbol('kamera'), e.fotos.length ? 'Weitere' : 'Fotos wählen', el('input', { className: 'vh', id: 'dateien', type: 'file', accept: 'image/*', multiple: true, onchange: waehle })));
+      }), el('label', { className: 'plus' }, symbol('kamera'), e.fotos.length ? 'Weitere' : 'Fotos wählen', el('input', { className: 'vh', id: 'dateien', type: 'file', accept: 'image/*', multiple: true, onchange: waehle })),
+        el('button', { type: 'button', className: 'plus', onclick: () => Boulder.scan.oeffne(app, nimm) }, symbol('scan'), 'Scannen'));
+      fototext.hidden = !e.fotos.length;
     }
+    const markiere = i => { const f = e.fotos[i]; Boulder.griffbild.oeffne(app, f, { ja: 'Übernehmen', uebernimm: (griffe, ton) => { Object.assign(f, { griffe, griffeNeu: true }); schlageVor(ton); maleFotos(); } }); };
+    function schlageVor(ton) {
+      const f = !farbeGewaehlt && ton && Boulder.griffe.naechste(ton, app.daten.farben.filter(x => !x.ausgeblendet));
+      if (f) { e.farben = [f.id]; maleFarben(); maleKopf(); pruefe(); }
+    }
+    /* Nimmt ein gescanntes Bild auf */
+    function nimm(foto, ton) { e.fotos.push(foto); schlageVor(ton); maleFotos(); }
     async function waehle(ev) {
       const dateien = [...ev.target.files]; fehler.textContent = ''; inArbeit++; pruefe();
       for (const d of dateien) {
@@ -79,10 +89,11 @@ window.Boulder = window.Boulder || {};
       el('div', { className: 'f2' }, farben, auswahl('Schwierigkeit', [['', 'Wählen'], ...zahlen], e.schwierigkeit, w => { e.schwierigkeit = w; maleKopf(); pruefe(); }, { id: 'schwierigkeit' }),
         ort, auswahl('Deine Wertung', [['', 'Noch keine'], ...zahlen], e.meine_wertung, w => { e.meine_wertung = w; }, { id: 'wertung' }),
         auswahl('Ende', [['top', 'Top-Griff'], ['topout', 'Top-Out']], e.ende, w => { e.ende = w; }, { id: 'ende' }), feld('Geschraubt am, optional', datum)),
-      el('div', {}, el('span', { className: 'lab' }, 'Fotos'), fotos),
+      el('div', {}, el('span', { className: 'lab' }, 'Fotos'), fotos, fototext),
       neu && feld('Kommentar, optional', el('textarea', { className: 'inp', id: 'kommentar', value: e.kommentar, maxLength: 5000, oninput: ev => { e.kommentar = ev.target.value; } })),
       links, el('div', { className: 'stapel' }, fehler, fertig, hinweis));
     maleKopf(); maleFarben(); maleOrt(); maleFotos(); maleLinks(); pruefe();
+    form.nimm = nimm;
     return form;
   }
 

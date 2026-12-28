@@ -99,6 +99,24 @@ window.Boulder = window.Boulder || {};
     return na ? Math.hypot(...[0, 1, 2].map(c => innen[c] / ni - aussen[c] / na)) : 0;
   }
 
+  /* Anteil der Punkte rund um die Fläche, die eine kräftige Farbe haben */
+  function buntUmgeben({ W, H, L }, k, ab) {
+    const drin = new Set(k.px); let n = 0, ja = 0;
+    for (const i of k.px) for (const [dx, dy] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) {
+      const X = i % W + dx, Y = (i / W | 0) + dy, j = Y * W + X; if (X < 0 || Y < 0 || X >= W || Y >= H || drin.has(j)) continue;
+      n++; if (Math.hypot(L[j * 3 + 1], L[j * 3 + 2]) > ab) ja++;
+    }
+    return n ? ja / n : 0;
+  }
+  /* Kleine Flächen, die kein eigener Griff sind: Schatten unter bunten Griffen, der helle Teil eines orangen Griffs, Fugen an der Wandkante */
+  function teil(b, k, art, cr) {
+    const laenge = Math.max(k.x1 - k.x0 + 1, k.y1 - k.y0 + 1) / Math.min(k.x1 - k.x0 + 1, k.y1 - k.y0 + 1);
+    if (art === 'bunt') return k.px.length < 400 && buntUmgeben(b, k, Math.max(16, cr)) > .25;
+    return art === 'dunkel' && k.px.length < 300 && (buntUmgeben(b, k, 12) > .2 || (k.px.length < 200 && laenge > 2.6));
+  }
+  /* Der leere Rand eines Scans hat genau eine Farbe, #0c0c0d. So gleichmäßig ist kein echter Griff. */
+  function leer({ L }, k) { let n = 0; for (const i of k.px) if (Math.abs(L[i * 3] - 3.4) < 1 && Math.hypot(L[i * 3 + 1], L[i * 3 + 2]) < 1.5) n++; return n > k.px.length * .6; }
+
   /* ---------- Suchen ---------- */
 
   const normal = b => b.wand ||= wand(b);
@@ -126,7 +144,7 @@ window.Boulder = window.Boulder || {};
     const l = flaechen(k, W, H).filter(k => {
       const br = k.x1 - k.x0 + 1, ho = k.y1 - k.y0 + 1;
       if (k.px.length < 45 || k.px.length > W * H * .06 || k.y1 >= H - 2 || Math.max(br, ho) / Math.min(br, ho) > 5 || k.px.length / (br * ho) < .25) return false;
-      return kante(b, k, 4) > { bunt: 9, dunkel: 16, hell: 20 }[art] && !(art === 'dunkel' && schild(b, k));
+      return kante(b, k, 4) > { bunt: 9, dunkel: 16, hell: 20 }[art] && !(art === 'dunkel' && (schild(b, k) || leer(b, k))) && !teil(b, k, art, cr);
     });
     return { l, art, nah: Math.hypot(...[0, 1, 2].map(c => r[c] - g[t + c])) < 8 };
   }
@@ -150,9 +168,11 @@ window.Boulder = window.Boulder || {};
       for (const q of flaechen(form(form(m, w, h, 1, 0), w, h, 2, 1), w, h)) for (const i of q.px) { const d = (i % w - fx) ** 2 + ((i / w | 0) - fy) ** 2; if (d < ab) { ab = d; k = q; } }
       if (!k || k.px.length < 40) continue;
       if ((k.x0 <= 1 && X0 > 0) || (k.y0 <= 1 && Y0 > 0) || (k.x1 >= w - 3 && X0 + w < W) || (k.y1 >= h - 3 && Y0 + h < H)) break; // ausgelaufen
-      const drin = new Set(k.px); let s = 0, n = 0;
+      const drin = new Set(k.px); let s = 0, n = 0, u = 0;
+      for (const i of k.px) for (const d of [1, -1, w, -w]) if (!drin.has(i + d)) u++;
       for (const i of k.px) for (const d of [3, -3, 3 * w, -3 * w]) { const j = i + d; if (j < 0 || j >= w * h || drin.has(j)) continue; s += Math.hypot(A[i * 3] - A[j * 3], A[i * 3 + 1] - A[j * 3 + 1], A[i * 3 + 2] - A[j * 3 + 2]); n++; }
-      const guete = n ? s / n * k.px.length ** .12 : 0;
+      /* Ausgefranste Flächen sind meist in Magnesia ausgelaufen */
+      const guete = n ? s / n * k.px.length ** .12 * Math.min(1, 107 * k.px.length / u ** 2) ** .5 : 0;
       if (!bester || guete > bester.guete) bester = { ...k, guete };
     }
     return bester && { ...bester, px: bester.px.map(i => ((i / w | 0) + Y0) * W + i % w + X0), x0: bester.x0 + X0, x1: bester.x1 + X0, y0: bester.y0 + Y0, y1: bester.y1 + Y0 };
@@ -227,8 +247,35 @@ window.Boulder = window.Boulder || {};
   /* Von Hand umkreist: p ist die Spur des Fingers. null, wenn sie zu klein ist */
   function kreis(p) { const q = duenne(p, 4); return q.length > 2 && inhalt(q) > 300 ? alsText(q, 1) : null; }
 
+  /* Farbe der markierten Griffe insgesamt. Magnesia zählt wenig: bei bunten Griffen gelten die satteren Punkte. */
+  function ton({ W, H, L }, griffe) {
+    const s = Math.max(W, H) / MASS, p = [];
+    for (const g of griffe) {
+      const q = punkte(g), xs = q.map(v => v[0]), ys = q.map(v => v[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      for (let j = 1; j < 12; j++) for (let i = 1; i < 12; i++) { const x = x0 + (x1 - x0) * i / 12, y = y0 + (y1 - y0) * j / 12, X = x * s | 0, Y = y * s | 0; if (X < W && Y < H && drin(q, x, y)) p.push([...L.subarray((Y * W + X) * 3, (Y * W + X) * 3 + 3)]); }
+    }
+    if (!p.length) return null;
+    const satt = v => Math.hypot(v[1], v[2]), bunte = [...p].sort((a, b) => satt(b) - satt(a)).slice(0, Math.ceil(p.length * .5)), nimm = mitte(bunte.map(satt)) > 20 ? bunte : p;
+    return [0, 1, 2].map(c => mitte(nimm.map(v => v[c])));
+  }
+  /* Die ähnlichste Farbe aus einer Liste mit { farbwert: '#rrggbb' }, sonst null. Bei bunten Griffen zählt vor allem der Farbton, denn das Licht in der Halle ändert Helligkeit und Sättigung. */
+  function naechste(t, farben) {
+    const maß = f => {
+      const w = [...lies([1, 3, 5].map(i => parseInt(f.farbwert.slice(i, i + 2), 16)).concat(255), 1, 1).L], [c, d] = [t, w].map(v => Math.hypot(v[1], v[2]));
+      if (c < 20 && t[0] > 80 && d < 14 && w[0] > 80) return 0; // cremeweiß
+      if (c < 14 && d < 14) return Math.abs(t[0] - w[0]) * .6;
+      if (c < 14 || d < 14) return 30 + Math.abs(t[0] - w[0]) * .3;
+      /* Blasses Orange ist Braun oder Beige. Fehlt das in der Liste, lieber nichts vorschlagen. */
+      const h = Math.atan2(t[2], t[1]) * 180 / Math.PI; if (h > 40 && h < 78 && c < d * .68) return 99;
+      const winkel = Math.abs(Math.atan2(t[1] * w[2] - t[2] * w[1], t[1] * w[1] + t[2] * w[2])) * 180 / Math.PI;
+      return Math.hypot(winkel, (t[0] - w[0]) * .3, (c - d) * .15);
+    };
+    const [best] = t ? farben.map(f => ({ f, d: maß(f) })).sort((a, b) => a.d - b.d) : [];
+    return best && best.d < 26 ? best.f : null;
+  }
+
   /* Passt alles in eine Zelle der Tabelle? */
   const zuViel = griffe => JSON.stringify(griffe).length > HOECHSTENS;
 
-  Boulder.griffe = { SEITE, MASS, lies, farbe, einzeln, kreis, treffer, dazu, zuViel, punkte, innen: { gleiche, einer, rand, duenne, umriss } };
+  Boulder.griffe = { SEITE, MASS, lies, farbe, einzeln, kreis, treffer, dazu, ton, naechste, zuViel, punkte, innen: { gleiche, einer, rand, duenne, umriss } };
 })();

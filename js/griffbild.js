@@ -20,7 +20,7 @@ window.Boulder = window.Boulder || {};
   /* Schicht über einem Bild. art: slice, wenn das Bild die Fläche füllt, meet, wenn es ganz zu sehen ist */
   function ueber(img, foto, art) {
     if (!foto.griffe?.length) return null;
-    const s = schicht(art), los = () => { if (img.naturalWidth) male(s, foto.griffe, img.naturalWidth, img.naturalHeight); };
+    const s = schicht(art), los = () => { if (img.closest('.lang')) s.setAttribute('preserveAspectRatio', 'xMidYMid meet'); if (img.naturalWidth) male(s, foto.griffe, img.naturalWidth, img.naturalHeight); };
     img.addEventListener('load', los); los();
     return s;
   }
@@ -29,15 +29,39 @@ window.Boulder = window.Boulder || {};
   const wurzel = document.documentElement, aus = () => wurzel.dataset.griffe === 'aus', wort = () => aus() ? 'Griffe hervorheben' : 'Griffe ausblenden';
   let merke = () => {};
   function stelle(weg) { wurzel.dataset.griffe = weg ? 'aus' : 'an'; document.querySelectorAll('.griffschalter').forEach(b => { b.textContent = wort(); }); merke(weg); }
-  async function starte(speicher) { if (await speicher.einstellung('griffeAus')) stelle(true); merke = weg => speicher.einstellung('griffeAus', weg); }
+  async function starte(speicher) { if (await speicher.einstellung('griffeAus')) stelle(true); merke = weg => speicher.einstellung('griffeAus', weg); stelleAussehen(await speicher.einstellung('griffbild')); }
+
+  /* Umrandung und Abdunklung in Prozent, eingestellt in den Einstellungen. Beim Antippen gilt beides nicht, dort muss man die Griffe immer erkennen. */
+  let aussehen = { linie: true, dunkel: 75 };
+  function stelleAussehen(neu) { aussehen = { ...aussehen, ...neu }; wurzel.dataset.umrandung = aussehen.linie ? 'an' : 'aus'; wurzel.style.setProperty('--dunkel', aussehen.dunkel / 100); }
+
+  /* Gemalte Wand für die Vorschau, solange auf keinem eigenen Foto Griffe markiert sind */
+  const PROBE = ['300,560 390,520 470,560 450,640 350,660', '760,300 880,270 930,350 850,420 750,390', '1150,620 1260,600 1300,690 1210,760 1120,710', '1560,280 1680,300 1700,390 1590,430 1520,360'];
+  const probewand = () => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="450" viewBox="0 0 2000 900"><path fill="#a39d92" d="M0 0h2000v900H0z"/><path fill="#8d877d" d="M0 900 700 0H0z"/>${PROBE.map(p => `<polygon fill="#2560c4" points="${p}"/>`).join('')}<g fill="#cf342c"><circle cx="560" cy="250" r="60"/><circle cx="980" cy="640" r="70"/><circle cx="1780" cy="680" r="60"/></g></svg>`);
+
+  function abschnitt(app) {
+    const eigenes = app.daten.bilder.find(b => b.griffe?.length && !b.geloescht), foto = eigenes || { griffe: PROBE }, img = el('img', { alt: 'Vorschau der Hervorhebung' });
+    if (eigenes) app.bilder.setze(img, eigenes, 'gross'); else img.src = probewand();
+    const wert = el('output', { for: 'dunkel' }), hinweis = el('p', { className: 'mut', role: 'status' });
+    const zeige = () => { wert.textContent = aussehen.dunkel + ' %'; hinweis.textContent = !aussehen.linie && !aussehen.dunkel ? 'So sind die Griffe auf dem Foto nicht hervorgehoben' : 'Gilt für alle Fotos auf diesem Gerät'; };
+    const sichere = () => app.speicher.einstellung('griffbild', aussehen);
+    const linie = el('input', { type: 'checkbox', role: 'switch', className: 'schieber', id: 'umrandung', checked: aussehen.linie, onchange: () => { stelleAussehen({ linie: linie.checked }); zeige(); sichere(); } });
+    const dunkel = el('input', { type: 'range', id: 'dunkel', min: 0, max: 100, step: 5, oninput: () => { stelleAussehen({ dunkel: +dunkel.value }); zeige(); }, onchange: sichere }); dunkel.value = aussehen.dunkel;
+    zeige();
+    return el('section', { className: 'box', id: 'abschnitt-griffe' }, el('h2', { className: 'h3' }, 'Griffe hervorheben'), el('div', { className: 'foto griffprobe' }, img, ueber(img, foto, 'slice')),
+      el('label', { className: 'zeile', for: 'umrandung' }, 'Umrandung', linie),
+      el('div', {}, el('div', { className: 'zeile' }, el('label', { for: 'dunkel' }, 'Rest abdunkeln'), wert), dunkel), hinweis);
+  }
   const schalter = klasse => knopf(wort(), () => stelle(!aus()), { className: 'griffschalter ' + klasse });
 
   /* ---------- Antippen ---------- */
 
   const ARTEN = [['farbe', 'Ganze Farbe', 'Tippe einen Griff deiner Route an, die App sucht alle in dieser Farbe'], ['einzeln', 'Ein Griff', 'Tippe einen Griff an, dann kommt nur dieser dazu'], ['kreis', 'Umkreisen', 'Fahre mit dem Finger einmal um den Griff herum']];
 
-  async function oeffne(app, foto) {
-    let bild; try { const blob = await app.abgleich.foto(foto.id, 'gross'); bild = blob && { blob, b: await Boulder.fotos.lade(blob) }; } catch { /* unten gemeldet */ }
+  /* foto: gespeichertes Foto oder eins aus dem Formular mit { gross }.
+     uebernimm(griffe, ton): bekommt das Ergebnis, statt dass es gespeichert wird. ja, hinweis, verwerfen: Texte dafür */
+  async function oeffne(app, foto, { uebernimm, ja = 'Speichern', hinweis: anfangs, verwerfen } = {}) {
+    let bild; try { const blob = foto.gross || await app.abgleich.foto(foto.id, 'gross'); bild = blob && { blob, b: await Boulder.fotos.lade(blob) }; } catch { /* unten gemeldet */ }
     if (!bild) return melde('Das große Foto ist noch nicht auf diesem Gerät. Öffne es zuerst einmal mit Netz');
     const klein = Boulder.fotos.male(bild.b, G.SEITE), B = bild.b.naturalWidth || bild.b.width, H = bild.b.naturalHeight || bild.b.height, je = G.MASS / Math.max(B, H); bild.b.close?.();
     const punkte = G.lies(klein.getContext('2d').getImageData(0, 0, klein.width, klein.height).data, klein.width, klein.height);
@@ -47,7 +71,7 @@ window.Boulder = window.Boulder || {};
     const oben = schicht('none'), spur = svg('polyline', { class: 'spur' }), zeichnung = svg('svg', { class: 'griffbild', 'aria-hidden': 'true', viewBox: `0 0 ${B * je} ${H * je}`, preserveAspectRatio: 'none' }, spur);
     const blatt = el('div', { className: 'blatt' }, el('img', { src: url, alt: 'Foto der Route', draggable: false }), oben, zeichnung), buehne = el('div', { className: 'buehne' }, blatt);
     const text = el('p', { role: 'status' }), wahl = el('div', { className: 'reiter drei' }, ARTEN.map(([a, name]) => el('button', { type: 'button', 'data-art': a, onclick: () => { art = a; zeige(ARTEN.find(x => x[0] === a)[2]); } }, name)));
-    const zurueck = knopf('Rückgängig', () => { griffe = verlauf.pop(); zeige(); }, { className: 'btn s' }), leeren = knopf('Alle entfernen', () => setze([]), { className: 'btn s' }), fertig = knopf('Speichern', sichere, { className: 'btn p s' });
+    const zurueck = knopf('Rückgängig', () => { griffe = verlauf.pop(); zeige(); }, { className: 'btn s' }), leeren = knopf('Alle entfernen', () => setze([]), { className: 'btn s' }), fertig = knopf(ja, sichere, { className: 'btn p s' });
     const lupe = (name, zeichen, f) => el('button', { type: 'button', 'aria-label': name, onclick: () => { const r = buehne.getBoundingClientRect(); zoome(f, r.left + r.width / 2, r.top + r.height / 2); } }, symbol(zeichen));
     const d = el('dialog', { className: 'vollbild griffwahl', 'aria-label': 'Griffe antippen' }, buehne, el('div', { className: 'lupe' }, lupe('Vergrößern', 'plus', 1.6), lupe('Verkleinern', 'minus', 1 / 1.6)),
       el('button', { type: 'button', className: 'zu', 'aria-label': 'Schließen', onclick: zu }, symbol('kreuz')), el('div', { className: 'werkzeug' }, text, wahl, el('div', { className: 'reihe' }, zurueck, leeren, fertig)));
@@ -57,7 +81,7 @@ window.Boulder = window.Boulder || {};
       male(oben, griffe, B, H);
       text.textContent = hinweis || (griffe.length ? `${anzahl(griffe.length)} markiert` : ARTEN.find(x => x[0] === art)[2]);
       wahl.childNodes.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.art === art)));
-      zurueck.disabled = !verlauf.length; leeren.disabled = !griffe.length; fertig.disabled = !geaendert();
+      zurueck.disabled = !verlauf.length; leeren.disabled = !griffe.length; fertig.disabled = !verwerfen && !geaendert();
     }
     function setze(neu, hinweis) {
       if (neu.length > griffe.length && G.zuViel(neu)) return zeige('Mehr Griffe passen nicht auf ein Foto');
@@ -84,12 +108,13 @@ window.Boulder = window.Boulder || {};
 
     async function sichere() {
       fertig.disabled = true;
+      if (uebernimm) { const ton = G.ton(punkte, griffe); if (griffe.length && aus()) stelle(false); d.close(); return uebernimm(griffe, ton); }
       try { await app.speicher.speichere('Bilder', { id: foto.id, griffe }); } catch (f) { zeige(`Nicht gespeichert: ${f.message}`); return; }
       const hier = await app.abgleich.griffeNurHier(); if (aus()) stelle(false);
       d.close(); await app.neu();
       melde(hier ? 'Gespeichert, aber nur auf diesem Gerät. Für die anderen braucht das Google Script die neue Fassung' : griffe.length ? `${anzahl(griffe.length)} gespeichert` : 'Markierung entfernt');
     }
-    async function zu() { if (!geaendert() || await frage({ titel: 'Änderungen verwerfen?', text: 'Die Griffe auf diesem Foto bleiben dann, wie sie vorher waren', ja: 'Verwerfen' }) === 'ja') d.close(); }
+    async function zu() { if (verwerfen ? await frage({ titel: verwerfen, text: 'Das Bild ist noch nicht gespeichert', ja: 'Verwerfen' }) === 'ja' : !geaendert() || await frage({ titel: 'Änderungen verwerfen?', text: 'Die Griffe auf diesem Foto bleiben dann, wie sie vorher waren', ja: 'Verwerfen' }) === 'ja') d.close(); }
 
     /* ---------- Verschieben und Vergrößern ---------- */
 
@@ -136,8 +161,8 @@ window.Boulder = window.Boulder || {};
 
     d.oncancel = e => { e.preventDefault(); zu(); };
     d.onclose = () => { waechter.disconnect(); URL.revokeObjectURL(url); d.remove(); };
-    document.body.append(d); d.showModal(); zeige(); richte();
+    document.body.append(d); d.showModal(); zeige(anfangs); richte();
   }
 
-  Boulder.griffbild = { ueber, schalter, starte, oeffne };
+  Boulder.griffbild = { ueber, schalter, starte, abschnitt, oeffne };
 })();

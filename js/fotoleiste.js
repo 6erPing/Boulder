@@ -17,8 +17,11 @@ window.Boulder = window.Boulder || {};
   /* bilder: aus Boulder.bilder.starte, fotos: Liste, wechsel(i): meldet das gezeigte Foto */
   function leiste(bilder, fotos, { start = 0, wechsel, antippen } = {}) {
     const bahn = el('div', { className: 'bahn', tabIndex: 0, role: 'group', 'aria-label': 'Fotos' }, fotos.map((f, i) => {
-      const img = el('img', { alt: `Foto ${i + 1}`, draggable: false }); bilder.setze(img, f, 'gross');
-      return el('div', { className: 'foto', onclick: antippen && (() => antippen(i)) }, img, Boulder.griffbild.ueber(img, f, antippen ? 'slice' : 'meet'));
+      const img = el('img', { alt: `Foto ${i + 1}`, draggable: false }), rahmen = el('div', { className: 'foto', onclick: antippen && (() => antippen(i)) }, img);
+      /* Hohe Scans ganz zeigen statt nur ihre Mitte. Steht vor der Griffschicht, die sich danach richtet. */
+      img.addEventListener('load', () => rahmen.classList.toggle('lang', img.naturalHeight > img.naturalWidth * 1.8)); bilder.setze(img, f, 'gross');
+      rahmen.append(...[ Boulder.griffbild.ueber(img, f, antippen ? 'slice' : 'meet')].filter(Boolean));
+      return rahmen;
     }));
     const l = el('div', { className: 'leiste' }, bahn, fotos.length > 1 && [
       el('button', { type: 'button', className: 'pfeil vor', 'aria-label': 'Vorheriges Foto', onclick: () => zeige(l, +l.dataset.i - 1, 'sanft') }, symbol('links')),
@@ -50,9 +53,10 @@ window.Boulder = window.Boulder || {};
     return l;
   }
 
-  function vollbild(bilder, fotos, start, danach = () => {}) {
+  /* mehr: [Text, Aktion] für einen Knopf, der das Vollbild schließt und mit dem gezeigten Foto weitermacht */
+  function vollbild(bilder, fotos, start, danach = () => {}, mehr) {
     const l = leiste(bilder, fotos, { start });
-    const d = el('dialog', { className: 'vollbild', 'aria-label': 'Foto groß' }, l, el('button', { type: 'button', className: 'zu', 'aria-label': 'Schließen', onclick: () => d.close() }, symbol('kreuz')), fotos.some(f => f.griffe?.length) && Boulder.griffbild.schalter('auffoto'));
+    const d = el('dialog', { className: 'vollbild', 'aria-label': 'Foto groß' }, l, el('button', { type: 'button', className: 'zu', 'aria-label': 'Schließen', onclick: () => d.close() }, symbol('kreuz')), el('div', { className: 'auffoto' }, mehr && el('button', { type: 'button', onclick: () => { const i = +l.dataset.i; d.close(); mehr[1](i); } }, mehr[0]), fotos.some(f => f.griffe?.length) && Boulder.griffbild.schalter('')));
     d.onclose = () => { const i = +l.dataset.i; d.remove(); danach(i); };
     document.body.append(d); d.showModal(); l.firstElementChild.focus({ preventScroll: true });
   }

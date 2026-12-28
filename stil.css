@@ -67,7 +67,7 @@ body.ueber{--sb:env(safe-area-inset-bottom);--nav:0px;--bal:0px}
 [data-art=fehler] .punkt{background:var(--schlecht)}
 .wandkopf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 12px;align-items:start;margin-bottom:12px}
 .wandkopf .status{margin-top:4px}
-.aktionen{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.aktionen{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:8px}
 
 /* Felder */
 .lab{display:block;margin-bottom:8px;color:var(--sec);font-size:14px}
@@ -171,15 +171,24 @@ html:has(.vollbild[open]){overflow:hidden}
 .leiste .foto{position:relative}
 .griffbild{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .griffbild polygon,.spur{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.griffbild .dunkel{fill:#0c0c0dbd}
+.griffbild .dunkel{fill:#0c0c0d;fill-opacity:var(--dunkel,.75)}
 .griffbild mask polygon{fill:#000}
 .griffbild .halo{stroke:#0c0c0d99;stroke-width:4}
 .griffbild .linie,.spur{stroke:#fff;stroke-width:1.5}
 .spur{stroke-width:3;stroke-linecap:round}
 [data-griffe=aus] .leiste .griffbild{display:none}
-.auffoto{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));left:12px;height:44px;padding:0 16px;border-radius:10px;background:#171717e0;color:#fff}
+[data-umrandung=aus] .foto :is(.halo,.linie){display:none}
+.griffprobe{position:relative;height:200px;border-radius:10px}
+.zeile{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}
+label.zeile{cursor:pointer}.zeile output{color:var(--sec)}
+.schieber{appearance:none;flex:none;position:relative;width:48px;height:28px;margin:0;border-radius:14px;background:#77777e;cursor:pointer;transition:background-color .15s var(--ease)}
+.schieber::before{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:10px;background:var(--card);transition:transform .15s var(--ease)}
+.schieber:checked{background:var(--ink)}.schieber:checked::before{transform:translateX(20px)}
+input[type=range]{display:block;width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
+.auffoto{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));left:12px;display:flex;gap:8px}
+.auffoto button{height:44px;padding:0 12px;border-radius:10px;background:#171717e0;color:#fff;font-size:14px;white-space:nowrap}
 .griffwahl[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
-.griffwahl .dunkel{fill:#0c0c0d8c}
+.griffwahl .dunkel{fill-opacity:.55}
 .buehne{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
 .blatt{position:absolute}
 .vollbild .blatt img{display:block;width:100%;height:100%;object-fit:fill}
@@ -189,6 +198,16 @@ html:has(.vollbild[open]){overflow:hidden}
 .werkzeug p{min-height:40px;display:grid;align-content:center;color:var(--sec)}
 .werkzeug .reiter{margin:0}
 .werkzeug .btn.p{flex:1}
+
+/* Scannen */
+.leiste .foto.lang{background:#0c0c0d}.leiste .foto.lang img{object-fit:contain}
+.scan[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+.sucher{position:relative;overflow:hidden}
+.sucher video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.geist{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.4}
+.karte{position:absolute;left:12px;bottom:12px;max-width:96px;max-height:160px;border-radius:6px;background:#171717e0}
+.scan .btn{flex:1}
+.scan label.btn{position:relative;cursor:pointer}.scan label.btn:focus-within{outline:2px solid currentColor;outline-offset:2px}
 
 /* Formular */
 .formular{display:grid;gap:20px;max-width:640px}
@@ -201,6 +220,7 @@ html:has(.vollbild[open]){overflow:hidden}
 .ansehen{display:block;width:100%;height:100%;cursor:zoom-in}
 .ansehen:focus-visible{outline-offset:-2px}
 .fotos img{display:block;width:100%;height:100%;object-fit:cover;font-size:13px;color:var(--mut)}
+.fotos+.mut{margin-top:8px}
 .raus{position:absolute;top:0;right:0;width:40px;height:40px;display:grid;place-items:center;color:#fff}
 .raus::before{content:"";position:absolute;inset:4px;border-radius:8px;background:#171717e0}.raus .ic{position:relative}
 .plus{display:grid;place-items:center;align-content:center;gap:8px;font-size:13px;text-align:center;cursor:pointer}

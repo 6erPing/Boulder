@@ -60,10 +60,10 @@ window.Boulder = window.Boulder || {};
       ende: e.ende, geschraubt_am: e.geschraubt_am || null, links: e.links, ...(e.neu && { abgeschraubt_am: null })
     });
     for (const [i, f] of e.fotos.entries()) {
-      if (f.reihenfolge === i) continue;
-      await speicher.speichere('Bilder', { id: f.id, route: e.id, reihenfolge: i });
+      if (f.reihenfolge === i && !f.griffeNeu) continue;
+      await speicher.speichere('Bilder', { id: f.id, route: e.id, reihenfolge: i, ...(f.griffeNeu && { griffe: f.griffe }) });
       if (f.gross) { await speicher.legeFoto(f.id, 'gross', f.gross, true); await speicher.legeFoto(f.id, 'vorschau', f.vorschau, true); }
-      f.reihenfolge = i;
+      f.reihenfolge = i; f.griffeNeu = false;
     }
     for (const id of e.weg) { await speicher.loesche('Bilder', id); await speicher.loescheFoto(id); }
     if (e.kommentar.trim()) await kommentiere(speicher, e.id, e.kommentar, e.kommentarId);
