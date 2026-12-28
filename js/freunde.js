@@ -36,7 +36,7 @@ window.Boulder = window.Boulder || {};
       el('div', { className: 'reiter' }, [['monat', 'Dieser Monat'], ['gesamt', 'Gesamt']].map(([w, t]) => el('button', { type: 'button', id: 'rang-' + w, 'aria-pressed': String(z.zeit === w), onclick: () => { z.zeit = w; app.zeichne(); } }, t))),
       el('ol', { className: 'rangliste' }, l.map(x => el('li', {}, el('button', { type: 'button', id: 'rang-' + x.id, className: x.id === ich ? 'ich' : '', onclick: () => oeffne(x.id) },
         el('span', { className: 'platz' }, String(x.platz)), el('span', { className: 'kurz' }, name(daten, x.id), x.id === ich && el('span', { className: 'mut' }, ' du'), el('span', { className: 'mut unten' }, x.routen ? `${viele(x.routen, 'Route', 'Routen')}${x.flash ? `, ${x.flash} geflasht` : ''}` : 'Noch keine Route')),
-        el('span', { className: 'grad' }, zahl(x.punkte)), symbol('rechts'))))),
+        el('span', { className: 'grad' }, zahl(x.punkte)), symbol('rechts'), el('span', { className: 'anteil', 'aria-hidden': 'true' }, el('i', { style: `width:${x.punkte / Math.max(1, ...l.map(y => y.punkte)) * 100}%` })))))),
       g.profile.length === 1 && el('p', { className: 'mut absatz' }, 'Noch bist du allein. Freunde erscheinen hier, sobald sie ihren Code eingegeben haben'),
       ohne.length > 0 && el('section', { className: 'absatz' }, el('h2', { className: 'h3' }, 'Nicht in der Rangliste'), ohne.map(p => el('button', { type: 'button', id: 'ohne-' + p.id, className: 'versuch ohne', onclick: () => oeffne(p.id) }, el('span', { className: 'kurz' }, name(daten, p.id)), symbol('rechts')))),
       regeln());

@@ -27,9 +27,9 @@ window.Boulder = window.Boulder || {};
   function lauf(app) {
     const s = S.laufende(app.daten)[0], zuletzt = S.waehlbare(app.daten)[0];
     return [
-      el('div', { className: 'lauftext' }, el('p', { className: 'h3' }, s ? 'Session läuft' : 'Keine Session aktiv'),
+      el('div', { className: s ? 'lauftext an' : 'lauftext' }, el('p', { className: 'h3' }, s ? 'Session läuft' : 'Keine Session aktiv'),
         s ? el('p', {}, `seit ${Z.datum(s.start) === heute() ? Z.uhr(s.start) : wann(s).replace('ab ', '')}, `, uhrzeile(s)) : zuletzt && el('p', {}, `Zuletzt ${Z.kurz(zuletzt.start)}`)),
-      s ? knopf('Stopp', () => stoppe(app, s), { className: 'btn p', id: 'laufknopf' }, 'stopp') : knopf('Start', () => starte(app), { className: 'btn p', id: 'laufknopf' }, 'start')
+      s ? knopf('Stopp', () => stoppe(app, s), { className: 'btn', id: 'laufknopf' }, 'stopp') : knopf('Start', () => starte(app), { className: 'btn p', id: 'laufknopf' }, 'start')
     ];
   }
   const leiste = app => el('div', { className: 'balken lauf' }, lauf(app));

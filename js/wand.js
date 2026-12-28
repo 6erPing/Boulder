@@ -1,17 +1,17 @@
 /* Galerie der Routen nach Ort, mit Filtern. In der Verwaltung kommen Anlegen, Scannen und Abschrauben dazu, in Boulder der eigene Stand. */
 window.Boulder = window.Boulder || {};
 (() => {
-  const { el, symbol, griff, knopf, auswahl, tag, heute } = Boulder.bau, R = Boulder.routen;
+  const { el, symbol, griff, streifen, knopf, auswahl, tag, heute } = Boulder.bau, R = Boulder.routen;
 
   const farbwerte = (daten, r) => r.farben.map(id => daten.farben.find(f => f.id === id)?.farbwert || '#808080');
+  const farbnamen = (daten, r) => r.farben.map(id => daten.farben.find(f => f.id === id)?.name).filter(Boolean).join('/') || 'Unbekannte Farbe';
   function name(daten, r) {
-    const farben = r.farben.map(id => daten.farben.find(f => f.id === id)?.name).filter(Boolean).join('/');
-    return `${farben || 'Unbekannte Farbe'}, ${daten.orte.find(o => o.id === r.ort)?.name || 'ohne Ort'}`;
+    return `${farbnamen(daten, r)}, ${daten.orte.find(o => o.id === r.ort)?.name || 'ohne Ort'}`;
   }
   const fotosVon = (daten, id) => daten.bilder.filter(b => b.route === id).sort((a, b) => a.reihenfolge - b.reihenfolge);
 
   function kachel(app, r) {
-    const { daten, zustand: z } = app, foto = fotosVon(daten, r.id)[0], waehlen = !!z.wahl, st = app.art === 'boulder' && R.status(daten, r.id);
+    const { daten, zustand: z } = app, foto = fotosVon(daten, r.id)[0], werte = farbwerte(daten, r), waehlen = !!z.wahl, st = app.art === 'boulder' && R.status(daten, r.id);
     const flaeche = foto ? el('div', { className: 'foto' }, el('img', { alt: '' })) : el('div', { className: 'foto keins' }, symbol('kamera'), 'Noch kein Foto');
     if (foto) app.bilder.setze(flaeche.firstChild, foto);
     return el('button', {
@@ -20,7 +20,7 @@ window.Boulder = window.Boulder || {};
       /* Am PC öffnet erst der Doppelklick, ein Klick markiert nur. Finger und Tastatur öffnen gleich. */
       title: !waehlen && app.breit() && 'Doppelklick öffnet die Route', ondblclick() { if (!waehlen && app.breit()) app.oeffneRoute(r.id); },
       onclick(e) { if (!waehlen) return e.detail && e.pointerType === 'mouse' && app.breit() ? undefined : app.oeffneRoute(r.id); z.wahl.has(r.id) ? z.wahl.delete(r.id) : z.wahl.add(r.id); app.zeichne(); }
-    }, flaeche, el('span', { className: 'unter' }, griff(farbwerte(daten, r)), el('span', { className: 'grad' }, String(r.schwierigkeit)),
+    }, flaeche, el('span', { className: 'unter' }, el('span', { className: 'streifen', style: `background:${streifen(werte, 'to bottom')}` }), griff(werte), el('span', { className: 'grad' }, String(r.schwierigkeit)), el('span', { className: 'farbname kurz' }, farbnamen(daten, r)),
       r.abgeschraubt_am ? el('span', { className: 'mut' }, `bis ${tag(r.abgeschraubt_am).replace(/\d{4}$/, '')}`) : st === 'geschafft' ? symbol('haken') : st && el('span', { className: 'mut' }, st)));
   }
 
@@ -43,13 +43,14 @@ window.Boulder = window.Boulder || {};
         bereit > 0 && knopf('Neue Route', () => app.geheZu({ seite: 'neu' }), { className: 'btn p s' }, 'plus')));
     if (!daten.routen.length) return el('div', {}, kopf, (pflegt ? bereit : app.verbunden) ? el('p', { className: 'mut' }, pflegt ? 'Noch keine Route. Lege deine erste mit „Neue Route“ an' : 'Noch keine Route. Sobald eine in der Verwaltung angelegt ist, erscheint sie hier') : anfang(app));
 
-    const filter = z.ort || z.farbe || z.grad || z.status, alle = (wert, kurz, lang) => ['', wert ? lang : kurz];
+    const gesetzt = [z.farbe, z.grad, z.status].filter(Boolean).length, filter = z.ort || gesetzt, alle = (wert, kurz, lang) => ['', wert ? lang : kurz];
     const chip = (id, text) => el('button', { type: 'button', id: 'ort-' + id, className: 'chip', 'aria-pressed': String((z.ort || '') === id), onclick: () => setze({ ort: id }) }, text);
     const reiter = (w, text, n) => el('button', { type: 'button', id: 'reiter-' + (w ? 'weg' : 'da'), 'aria-pressed': String(!!z.weg === w), onclick: () => setze({ weg: w, ort: '' }) }, `${text} (${n})`);
     return el('div', {}, kopf, !pflegt && Boulder.sessionseite.fragebox(app),
-      waehlen ? el('p', { className: 'sec absatz' }, 'Tippe alle Routen an, die nicht mehr hängen') : el('div', { className: 'reiter' }, reiter(false, 'Hängt', haengt), reiter(true, 'Abgeschraubt', weg)),
-      el('div', { className: 'chips' }, chip('', 'Alle Orte'), imReiter.filter(x => x.id).map(x => chip(x.id, x.name))),
-      el('div', { className: (pflegt ? 'f2' : 'f3') + ' filter' },
+      waehlen ? el('p', { className: 'sec absatz' }, 'Tippe alle Routen an, die nicht mehr hängen') : el('div', { className: 'reiter schlicht' }, reiter(false, 'Hängt', haengt), reiter(true, 'Abgeschraubt', weg)),
+      el('div', { className: 'chips' },
+        knopf(gesetzt ? `Filter (${gesetzt})` : 'Filter', () => setze({ filterAuf: !z.filterAuf }), { id: 'filterknopf', className: 'chip filterknopf' + (gesetzt ? ' an' : ''), 'aria-expanded': String(!!z.filterAuf), 'aria-controls': 'filter' }, 'filter'), chip('', 'Alle Orte'), imReiter.filter(x => x.id).map(x => chip(x.id, x.name))),
+      el('div', { className: (pflegt ? 'f2' : 'f3') + ' filter', id: 'filter', hidden: !z.filterAuf },
         auswahl('Farbe', [alle(z.farbe, 'Farbe', 'Alle Farben'), ...R.sortiert(daten.farben).map(f => [f.id, f.name])], z.farbe, farbe => setze({ farbe }), { id: 'filterfarbe', farbe: daten.farben.find(f => f.id === z.farbe)?.farbwert }),
         auswahl('Schwierigkeit', [alle(z.grad, 'Stufe', 'Alle Stufen'), ...app.GRADE], z.grad, grad => setze({ grad }), { id: 'filtergrad' }),
         !pflegt && auswahl('Status', [alle(z.status, 'Status', 'Jeder Status'), ...Object.entries(R.STATUS)], z.status, status => setze({ status }), { id: 'filterstatus' })),

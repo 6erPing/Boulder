@@ -1,7 +1,7 @@
 /* Eine Route mit Fotos, Angaben und Bewertungen. In Boulder dazu die eigene Wertung, Sessions und Kommentare, in der Verwaltung alles zum Ändern. */
 window.Boulder = window.Boulder || {};
 (() => {
-  const { el, symbol, griff, knopf, feld, auswahl, tag, heute, frage, melde } = Boulder.bau, R = Boulder.routen, W = Boulder.wand, S = Boulder.sessions;
+  const { el, symbol, streifen, schriftAuf, knopf, feld, auswahl, tag, heute, frage, melde } = Boulder.bau, R = Boulder.routen, W = Boulder.wand, S = Boulder.sessions;
 
   const linkname = url => { const h = new URL(url).hostname.replace(/^(www|m)\./, ''); return { 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'instagram.com': 'Instagram' }[h] || h; };
 
@@ -17,7 +17,7 @@ window.Boulder = window.Boulder || {};
   }
 
   function routenseite(app, r) {
-    const { daten, speicher } = app, pflegt = app.art === 'verwaltung', fotos = W.fotosVon(daten, r.id), merk = app.zustand.foto;
+    const { daten, speicher } = app, werte = r.farben.length ? W.farbwerte(daten, r) : ['#808080'], pflegt = app.art === 'verwaltung', fotos = W.fotosVon(daten, r.id), merk = app.zustand.foto;
     const kommentare = daten.kommentare.filter(k => k.route === r.id).sort((a, b) => b.erstellt_am.localeCompare(a.erstellt_am));
     const verlauf = [...R.stand(daten).get(r.id).sessions.values()].map(v => ({ v, s: daten.sessions.find(s => s.id === v.session) })).sort((a, b) => Boulder.zeit.ms(b.s.start) - Boulder.zeit.ms(a.s.start));
     const links = r.links.filter(l => R.link(l));
@@ -35,15 +35,15 @@ window.Boulder = window.Boulder || {};
     const dazu = knopf('Kommentar hinzufügen', async () => { const t = eingabe.value; eingabe.value = ''; await R.kommentiere(speicher, r.id, t); app.neu(); }, { disabled: true });
     const abdatum = el('input', { className: 'inp', type: 'date', id: 'ab-' + r.id, value: heute(), max: heute() });
 
-    const angabe = (name, wert, gross) => el('div', {}, el('div', { className: 'mut' }, name), el('div', { className: gross ? 'gross' : '' }, String(wert)));
+    const angabe = (name, wert) => el('div', {}, el('div', { className: 'mut' }, name), el('div', {}, wert));
     return el('article', { className: 'route' },
       el('button', { type: 'button', className: 'zurueck', 'aria-label': 'Route schließen', onclick: () => app.schliesseRoute() }, symbol('kreuz')),
       leiste || el('div', { className: 'leiste' }, el('div', { className: 'foto keins' }, symbol('kamera'), 'Noch kein Foto')),
       el('div', { className: 'innen' },
-        el('h2', { className: 'titel', tabIndex: -1 }, griff(W.farbwerte(daten, r), 32), W.name(daten, r)),
+        el('h2', { className: 'titel', tabIndex: -1 }, el('span', { className: 'gradmarke', style: `--f:${werte[0]};--s:${werte.length > 1 ? streifen(werte.slice(1), 'to right') : 'none'};color:${schriftAuf(werte[0])}` }, el('span', { className: 'vh' }, 'Schwierigkeit '), String(r.schwierigkeit)), W.name(daten, r)),
         !pflegt && !r.abgeschraubt_am && knopf('Versuche eintragen', () => Boulder.eintragen.oeffne(app, { route: r.id }), { className: 'btn p voll' }),
         fotos.length > 0 && griffe,
-        el('div', { className: 'angaben' }, angabe('Offiziell', r.schwierigkeit, true), angabe('Ende', r.ende === 'topout' ? 'Top-Out' : 'Top-Griff'), angabe('Geschraubt', tag(r.geschraubt_am) || 'unbekannt'), !pflegt && r.abgeschraubt_am && angabe('Abgeschraubt', tag(r.abgeschraubt_am))),
+        el('div', { className: 'angaben' }, angabe('Ende', r.ende === 'topout' ? 'Top-Out' : 'Top-Griff'), angabe('Geschraubt', tag(r.geschraubt_am) || 'unbekannt'), !pflegt && r.abgeschraubt_am && angabe('Abgeschraubt', tag(r.abgeschraubt_am))),
         bewertungen(app, r),
         links.length > 0 && el('ul', { className: 'links' }, links.map(l => el('li', {}, el('a', { href: l, target: '_blank', rel: 'noopener noreferrer' }, symbol('link'), linkname(l))))),
         !pflegt && el('section', {}, el('h3', { className: 'h3 absatz' }, !verlauf.length ? 'Noch in keiner Session geklettert' : verlauf.length === 1 ? 'In 1 Session geklettert' : `In ${verlauf.length} Sessions geklettert`),

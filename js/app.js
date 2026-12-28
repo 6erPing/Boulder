@@ -114,7 +114,7 @@
     const inhalt = G.seite(app, s); if (haupt.firstChild !== inhalt) haupt.replaceChildren(inhalt);
     seite.replaceChildren(...(r ? [Boulder.routenseite(app, r)] : []));
     maleBalken(); gefragt = offeneFragen();
-    document.body.className = [ueber ? 'ueber' : '', app.zustand.wahl || formular ? '' : 'mitnav', G.anfang?.(app) ? 'anfang' : ''].join(' ');
+    document.body.className = [ueber ? 'ueber' : '', app.zustand.wahl || formular ? '' : 'mitnav', G.anfang?.(app) ? 'anfang' : '', gleich ? '' : 'wechselt', ueber && !dieselbe ? 'oeffnet' : ''].join(' ');
     haupt.inert = balken.inert = $('nav').inert = ueber;
     document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (G.unter[s.seite] || s.seite) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     for (const b of document.querySelectorAll('.nav button')) { const n = G.anzahl?.(app, b.dataset.seite) || 0; n ? b.setAttribute('data-zahl', n) : b.removeAttribute('data-zahl'); n ? b.setAttribute('aria-label', `${b.textContent}, ${n} neu`) : b.removeAttribute('aria-label'); }

@@ -30,7 +30,7 @@ window.Boulder = window.Boulder || {};
   function seite(app) {
     return el('div', { className: 'einstellungen' },
       el('div', { className: 'reihe oben' }, el('h1', { className: 'h' }, 'Einstellungen'), app.art === 'boulder' && knopf('Zur Wand', () => app.zurueck(), { className: 'btn s nurhandy' })),
-      !app.verbunden && verbindung(app), Boulder.gesicht.einstellungen(app), app.verbunden && verbindung(app));
+      !app.verbunden && verbindung(app), Boulder.darstellung.abschnitt(), Boulder.gesicht.einstellungen(app), app.verbunden && verbindung(app));
   }
 
   Boulder.einstellungen = { seite };

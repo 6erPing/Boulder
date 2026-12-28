@@ -7,7 +7,7 @@ window.Boulder = window.Boulder || {};
     wand: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z', plus: 'M12 5v14M5 12h14', links: 'M15 5l-7 7 7 7', rechts: 'M9 5l7 7-7 7', hoch: 'M5 15l7-7 7 7', runter: 'M5 9l7 7 7-7',
     haken: 'M5 12l5 5L19 7', kreis: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16', kreuz: 'M6 6l12 12M18 6L6 18', kamera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
     scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 16V8M9 11l3-3 3 3',
-    frage: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.7M12 17v.5',
+    filter: 'M4 7h16M7 12h10M10 17h4', frage: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.7M12 17v.5',
     link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1', stift: 'M4 20h4L19 9l-4-4L4 16z', minus: 'M5 12h14', start: 'M7 4l12 8-12 8z', stopp: 'M6 6h12v12H6z', buch: 'M4 19.5V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14', diagramm: 'M4 20h16M7 16v-4M12 16V6M17 16V9', leute: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.4c2.1.8 3.5 2.8 3.5 5.6', regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4'
   };
 
@@ -38,6 +38,8 @@ window.Boulder = window.Boulder || {};
       svg('defs', {}, svg('linearGradient', { id }, ...stufen)),
       svg('path', { d: GRIFF, fill: w.length > 1 ? `url(#${id})` : w[0], stroke: '#80808099' }), svg('circle', { cx: 15, cy: 13, r: 2.6, fill: '#0009' }));
   }
+  /* Alle Farben einer Route nebeneinander, als Hintergrund für CSS */
+  const streifen = (werte, richtung) => `linear-gradient(${richtung}, ${werte.map((c, i) => `${c} ${i / werte.length * 100}% ${(i + 1) / werte.length * 100}%`).join(', ')})`;
   const grossGriff = () => svg('svg', { viewBox: '0 0 32 26', 'aria-hidden': 'true' }, svg('path', { d: GRIFF, fill: 'currentColor', opacity: '.22' }), svg('circle', { cx: 15, cy: 13, r: 2.2, fill: 'currentColor' }));
 
   /* Dunkle oder helle Schrift, je nachdem, was sich auf der Farbe besser lesen lässt */
@@ -78,5 +80,5 @@ window.Boulder = window.Boulder || {};
     m.replaceChildren(el('div', {}, el('span', {}, text), knopfText && el('button', { type: 'button', onclick() { weg(); aktion(); } }, knopfText)));
   }
 
-  Boulder.bau = { el, svg, symbol, griff, grossGriff, schriftAuf, knopf, feld, auswahl, heute, tag, frage, melde };
+  Boulder.bau = { el, svg, symbol, griff, streifen, grossGriff, schriftAuf, knopf, feld, auswahl, heute, tag, frage, melde };
 })();
