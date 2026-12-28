@@ -80,7 +80,7 @@ window.Boulder = window.Boulder || {};
       else if (antwort === 'absagen') await speicher.speichere('Sessions', { id: s.id, status: 'abgesagt' });
       else await speicher.speichere('Sessions', { id: s?.id || Boulder.speicher.neueId(), status: art === 'aendern' ? s.status : planen ? 'geplant' : 'fertig', start: z.start, ende: z.ende }).then(neu => { s = neu; });
       app.zustand.eintrag.ziele = null; await app.neu();
-      if (art === 'nachtragen' || art === 'war') melde(`${Z.kurz(s.start)} hinzugefügt`, 'Versuche eintragen', () => Boulder.eintragen.oeffne(app, { ziele: [s.id] }));
+      if (art === 'nachtragen' || art === 'war') melde(`${Z.kurz(s.start)} hinzugefügt`, ...(app.art === 'boulder' ? ['Versuche eintragen', () => Boulder.eintragen.oeffne(app, { ziele: [s.id] })] : []));
       else melde(antwort === 'loeschen' ? 'Session gelöscht' : antwort === 'absagen' ? 'Session abgesagt' : art === 'planen' ? `Geplant für ${wann(s)}` : 'Session geändert');
     });
   }
@@ -118,17 +118,19 @@ window.Boulder = window.Boulder || {};
 
   /* ---------- Liste ---------- */
 
-  function zeile(app, s) {
+  /* mehr: { versuch(v), uebung(u), dazu } ersetzt in der Verwaltung, was ein Tipp öffnet, und bringt Knöpfe zum Hinzufügen mit */
+  function zeile(app, s, mehr = {}) {
     const { daten } = app, laeuft = s.status === 'laeuft', stand = R.stand(daten), uebungen = S.eintraege(daten, s.id).uebungen;
     const routen = daten.routen.map(r => [r, stand.get(r.id).sessions.get(s.id)]).filter(x => x[1]).sort((a, b) => a[1].ids[0].localeCompare(b[1].ids[0]));
     const rechts = laeuft ? el('span', {}, 'läuft, ', uhrzeile(s)) : s.status === 'geplant' ? 'geplant' : uhr2(s);
     return el('section', { className: 'tagzeile', id: 's-' + s.id }, el('div', {}, el('div', { className: 'gross' }, String(+Z.datum(s.start).slice(8))), el('div', { className: 'mut' }, Z.wochentag(s.start))),
       el('div', {}, el('div', { className: 'reihe sec' }, el('span', { className: 'dehnt' }, laeuft ? 'seit ' + Z.uhr(s.start) : Z.spanne(s) || 'Ohne Uhrzeit'), el('span', {}, rechts),
         el('button', { type: 'button', className: 'eck', id: 'stift-' + s.id, 'aria-label': `${name(s)} ändern`, onclick: () => fenster(app, 'aendern', s) }, symbol('stift'))),
-        routen.map(([r, v]) => el('button', { type: 'button', className: 'versuch', id: `v-${s.id}-${r.id}`, onclick: () => app.oeffneRoute(r.id) }, griff(Boulder.wand.farbwerte(daten, r)),
+        routen.map(([r, v]) => el('button', { type: 'button', className: 'versuch', id: `v-${s.id}-${r.id}`, onclick: () => mehr.versuch ? mehr.versuch(v) : app.oeffneRoute(r.id) }, griff(Boulder.wand.farbwerte(daten, r)),
           el('span', { className: 'kurz' }, Boulder.wand.name(daten, r), el('span', { className: 'mut' }, ` ${r.schwierigkeit}`)), el('span', { className: 'sec' }, S.versuche(v.versuche)), el('span', { className: 'ergebnis' }, v.geschafft && symbol('haken'), el('span', { className: 'vh' }, v.geschafft ? 'geschafft' : 'offen')))),
-        uebungen.length > 0 && el('div', { className: 'uebungen' }, uebungen.map(u => { const x = daten.uebungen.find(y => y.id === u.uebung); return knopf(`${x?.name || 'Übung'} ${S.wert(x, u.wert)}`, () => uebungFenster(app, u), { className: 'link', id: 'u-' + u.id }); })),
-        s.status !== 'geplant' && !routen.length && !uebungen.length && el('p', { className: 'mut' }, 'Noch nichts eingetragen')));
+        uebungen.length > 0 && el('div', { className: 'uebungen' }, uebungen.map(u => { const x = daten.uebungen.find(y => y.id === u.uebung); return knopf(`${x?.name || 'Übung'} ${S.wert(x, u.wert)}`, () => (mehr.uebung || (x => uebungFenster(app, x)))(u), { className: 'link', id: 'u-' + u.id }); })),
+        s.status !== 'geplant' && !routen.length && !uebungen.length && el('p', { className: 'mut' }, 'Noch nichts eingetragen'),
+        mehr.dazu && el('div', { className: 'reihe umbruch zusatz' }, mehr.dazu)));
   }
   const uhr2 = s => Z.uhr(s.ende) ? Z.dauer(Z.minuten(Z.ms(s.start), Z.ms(s.ende))) : '';
 
@@ -146,5 +148,5 @@ window.Boulder = window.Boulder || {};
       alle.length > zeigen.length && knopf('Ältere zeigen', () => { z.sessionzahl += SCHRITT; app.zeichne(); }));
   }
 
-  Boulder.sessionseite = { seite, leiste, lauf, fragebox, fenster, versucheFenster, name };
+  Boulder.sessionseite = { seite, zeile, leiste, lauf, fragebox, fenster, versucheFenster, name };
 })();

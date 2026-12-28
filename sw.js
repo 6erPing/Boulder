@@ -1,6 +1,6 @@
 /* Service Worker von Boulder: Start ohne Netz und die Erinnerung. VERSION und DATEIEN schreibt werkzeug/version.js. */
 const NAME = 'boulder';
-const VERSION = '9b8a9c271ae5';
+const VERSION = '6de94354ab23';
 const DATEIEN = ["./","bilder/symbol-180.png","bilder/symbol-192.png","bilder/symbol-512.png","bilder/symbol.svg","index.html","js/abgleich.js","js/anmelden.js","js/anschluss.js","js/app.js","js/bausteine.js","js/bilder.js","js/darstellung.js","js/einstellungen.js","js/eintragen.js","js/fotoleiste.js","js/fotos.js","js/freunde.js","js/griffbild.js","js/griffe.js","js/klettern.js","js/nachricht.js","js/routen.js","js/routenseite.js","js/sessions.js","js/sessionseite.js","js/speicher.js","js/statistik.js","js/statistikseite.js","js/verbindung.js","js/wand.js","js/zeit.js","js/zettel.js","js/zettelseite.js","manifest.webmanifest","stil.css"];
 /* Die Verwaltung liegt im Unterordner und hat ihren eigenen Service Worker */
 const fremd = url => url.pathname.startsWith(new URL('verwaltung/', registration.scope).pathname);

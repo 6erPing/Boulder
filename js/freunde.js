@@ -87,9 +87,9 @@ window.Boulder = window.Boulder || {};
     const teile = TEILE.filter(([k]) => p[k]).map(([k, titel]) => el('section', { className: 'box', id: 'teil-' + k }, el('h2', { className: 'h3' }, titel), (inhalt => typeof inhalt === 'string' ? el('p', { className: 'mut' }, inhalt) : el('div', {}, inhalt))(INHALT[k](app, p)), eigen && schalter(app, p, k)));
     return el('div', { className: 'profil' }, el('div', { className: 'reihe oben' }, zurueck, el('h1', { className: 'h' }, name(daten, person))),
       eigen && el('p', { className: 'sec' }, 'So sieht dein Profil aus. Bei jedem Teil bestimmst du, ob ihn alle sehen oder nur du'),
-      gesamt && el('section', { className: 'box', id: 'teil-rangliste' }, el('h2', { className: 'h3' }, 'Rangliste'), el('div', { className: 'kennzahlen zweier' }, [['Dieser Monat', monat], ['Gesamt', gesamt]].map(([t, x]) => el('div', {}, el('div', { className: 'mut' }, t), el('b', {}, zahl(x.punkte)), el('div', { className: 'mut' }, `${x.punkte === 1 ? 'Punkt' : 'Punkte'}, Platz ${x.platz}`)))), eigen && schalter(app, p, 'rangliste')),
+      gesamt && el('section', { className: 'box', id: 'teil-rangliste' }, el('h2', { className: 'h3' }, 'Rangliste'), el('div', { className: 'kennzahlen zweier' }, [['Dieser Monat', monat], ['Gesamt', gesamt]].map(([t, x]) => el('div', {}, el('div', { className: 'mut' }, t), el('b', {}, zahl(x.punkte)), el('div', { className: 'mut' }, `${x.punkte === 1 ? 'Punkt' : 'Punkte'}, Platz ${x.platz}`), x.korrektur && el('div', { className: 'mut' }, `${x.korrektur > 0 ? '+' : '−'}${zahl(Math.abs(x.korrektur))} vom Admin`)))), eigen && schalter(app, p, 'rangliste')),
       teile, !gesamt && !teile.length && el('p', { className: 'mut' }, `${name(daten, person)} zeigt gerade nichts`),
-      eigen && el('p', { className: 'mut' }, 'Sind deine letzten Sessions verborgen, stehen Routen und Rekorde bei anderen ohne Datum da. Kommentare an Routen sehen immer alle. Wem die Tabelle gehört, kann dort alles lesen'));
+      eigen && el('p', { className: 'mut' }, 'Sind deine letzten Sessions verborgen, stehen Routen und Rekorde bei anderen ohne Datum da. Kommentare an Routen sehen immer alle. Wer die Verwaltung hat, kann alle Einträge lesen und berichtigen, auch verborgene'));
   }
 
   Boulder.freunde = { seite, profil, plaetze, name, punkte, PUNKTE, PUNKTE_FLASH };

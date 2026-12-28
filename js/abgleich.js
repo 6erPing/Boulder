@@ -20,7 +20,7 @@ window.Boulder = window.Boulder || {};
         const fassung = await speicher.einstellung('scriptFassung') || 1;
         const paket = (await speicher.offene()).filter(o => !o.grund && (fassung >= MIT_WERTUNGEN || o.tabelle !== 'Wertungen')).slice(0, PAKET), seit = await speicher.einstellung('stand') || 0;
         const a = await rufe(zugang, 'abgleich', { seit, gemeinsam: (await speicher.einstellung('gemeinsam'))?.marke || '', aenderungen: paket.map(({ tabelle, zeile }) => ({ tabelle, zeile })) });
-        await speicher.uebernehme({ gesendet: paket, ...a }); rolle = a.rolle || '';
+        await speicher.uebernehme({ gesendet: paket, ...a }); rolle = a.rolle || ''; if (a.standard) Boulder.darstellung?.setzeStandard(a.standard.farbe);
         if (await neueFassung(a.version || 1)) continue;
         setze({ art: 'laeuft', offen: await zaehle() });
         if (paket.length < PAKET) return;
@@ -38,7 +38,7 @@ window.Boulder = window.Boulder || {};
       await speicher.einstellung('scriptFassung', version);
       return mit.length > 0 || ohneFlash.length > 0 || (version >= MIT_WERTUNGEN && (await speicher.offene()).some(o => o.tabelle === 'Wertungen'));
     }
-    /* Bleiben Griffe vorerst nur auf diesem Gerät? */
+    /* Kennt das Script diese Fassung noch nicht? Dann bleibt zum Beispiel ein Griff vorerst nur auf diesem Gerät. */
     const nurHier = async noetig => !!await speicher.einstellung('zugang') && (await speicher.einstellung('scriptFassung') || noetig) < noetig;
     const griffeNurHier = () => nurHier(MIT_GRIFFEN), wertungenNurHier = () => nurHier(MIT_WERTUNGEN), freundeFehlen = () => nurHier(MIT_FREUNDEN);
 
@@ -113,7 +113,7 @@ window.Boulder = window.Boulder || {};
       return blob;
     }
 
-    return { lauf, verbinde, foto, griffeNurHier, wertungenNurHier, freundeFehlen, status: () => status };
+    return { lauf, verbinde, foto, griffeNurHier, wertungenNurHier, freundeFehlen, nurHier, status: () => status };
   }
 
   Boulder.abgleich = { starte };

@@ -44,7 +44,7 @@ window.Boulder = window.Boulder || {};
         !pflegt && !r.abgeschraubt_am && knopf('Versuche eintragen', () => Boulder.eintragen.oeffne(app, { route: r.id }), { className: 'btn p voll' }),
         fotos.length > 0 && griffe,
         el('div', { className: 'angaben' }, angabe('Ende', r.ende === 'topout' ? 'Top-Out' : 'Top-Griff'), angabe('Geschraubt', tag(r.geschraubt_am) || 'unbekannt'), !pflegt && r.abgeschraubt_am && angabe('Abgeschraubt', tag(r.abgeschraubt_am))),
-        bewertungen(app, r),
+        bewertungen(app, r), pflegt && Boulder.admin.zuRoute(app, r),
         links.length > 0 && el('ul', { className: 'links' }, links.map(l => el('li', {}, el('a', { href: l, target: '_blank', rel: 'noopener noreferrer' }, symbol('link'), linkname(l))))),
         !pflegt && el('section', {}, el('h3', { className: 'h3 absatz' }, !verlauf.length ? 'Noch in keiner Session geklettert' : verlauf.length === 1 ? 'In 1 Session geklettert' : `In ${verlauf.length} Sessions geklettert`),
           verlauf.map(({ v, s }) => el('button', { type: 'button', className: 'verlauf', id: 'verlauf-' + s.id, 'aria-label': `${Boulder.sessionseite.name(s)}, ${S.versuche(v.versuche)}, ${v.geschafft ? 'geschafft' : 'offen'}, ändern`, onclick: () => Boulder.sessionseite.versucheFenster(app, v) },
