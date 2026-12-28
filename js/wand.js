@@ -17,7 +17,9 @@ window.Boulder = window.Boulder || {};
     return el('button', {
       type: 'button', id: 'r-' + r.id, className: 'kachel' + (r.abgeschraubt_am ? ' weg' : ''), 'aria-label': `${name(daten, r)}, Schwierigkeit ${r.schwierigkeit}, ${R.status(daten, r.id)}`,
       'aria-pressed': waehlen ? String(z.wahl.has(r.id)) : null, 'aria-current': !waehlen && app.offen() === r.id && 'true',
-      onclick() { if (!waehlen) return app.oeffneRoute(r.id); z.wahl.has(r.id) ? z.wahl.delete(r.id) : z.wahl.add(r.id); app.zeichne(); }
+      /* Am PC öffnet erst der Doppelklick, ein Klick markiert nur. Finger und Tastatur öffnen gleich. */
+      title: !waehlen && app.breit() && 'Doppelklick öffnet die Route', ondblclick() { if (!waehlen && app.breit()) app.oeffneRoute(r.id); },
+      onclick(e) { if (!waehlen) return e.detail && e.pointerType === 'mouse' && app.breit() ? undefined : app.oeffneRoute(r.id); z.wahl.has(r.id) ? z.wahl.delete(r.id) : z.wahl.add(r.id); app.zeichne(); }
     }, flaeche, el('span', { className: 'unter' }, griff(farbwerte(daten, r)), el('span', { className: 'grad' }, String(r.schwierigkeit)),
       r.abgeschraubt_am ? el('span', { className: 'mut' }, `bis ${tag(r.abgeschraubt_am).replace(/\d{4}$/, '')}`) : R.status(daten, r.id) === 'geschafft' ? symbol('haken') : el('span', { className: 'mut' }, R.status(daten, r.id))));
   }

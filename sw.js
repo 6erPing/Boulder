@@ -1,6 +1,6 @@
 /* Legt alle Dateien der App als ein Paket auf dem Gerät ab, damit sie ohne Netz startet.
    VERSION und DATEIEN schreibt werkzeug/version.js. */
-const VERSION = 'f6ae9776d12d';
+const VERSION = '0fce0dd756f1';
 const DATEIEN = ["./","bilder/symbol-180.png","bilder/symbol-192.png","bilder/symbol-512.png","bilder/symbol.svg","index.html","js/abgleich.js","js/app.js","js/bausteine.js","js/bilder.js","js/einstellungen.js","js/eintragen.js","js/formular.js","js/fotoleiste.js","js/fotos.js","js/griffbild.js","js/griffe.js","js/nachricht.js","js/routen.js","js/routenseite.js","js/scan.js","js/schwenk.js","js/sessions.js","js/sessionseite.js","js/sicherung.js","js/speicher.js","js/statistik.js","js/statistikseite.js","js/verbindung.js","js/wand.js","js/zeit.js","js/zettel.js","js/zettelseite.js","manifest.webmanifest","stil.css"];
 const PAKET = 'boulder-' + VERSION;
 

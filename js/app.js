@@ -18,10 +18,10 @@
     zustand: { weg: false, ort: '', farbe: '', grad: '', status: '', wahl: null, wahlDatum: '', foto: {}, verbindungAendern: false, eintrag: Boulder.eintragen.leer(), zettel: { ...Boulder.zettel.leer(), ...await speicher.einstellung('zettel') }, vorlage: null, statistik: Boulder.statistikseite.leer(), sessionzahl: 0, nochBis: await speicher.einstellung('nochBis') || {} },
     zeichne, neu, einmal, maleBalken, geheZu, geheTab, zurueck, oeffneRoute, schliesseRoute, statuszeile, formularWeg, formularFertig, neueRouteMit,
     legeAn: (tabelle, name) => Boulder.einstellungen.bearbeite(app, tabelle, null, name),
-    offen: () => { const s = history.state; return !MIT_ROUTE.includes(s.seite) ? null : s.route && route(s.route) ? s.route : s.seite === 'wand' && breit.matches && !app.zustand.wahl ? ersteRoute() : null; }
+    offen: () => { const s = history.state; return !MIT_ROUTE.includes(s.seite) ? null : s.route && route(s.route) ? s.route : null; },
+    breit: () => breit.matches
   };
   const route = id => app.daten.routen.find(r => r.id === id);
-  const ersteRoute = () => Boulder.routen.gruppen(app.daten, app.zustand)[0]?.routen[0].id || null;
 
   /* ---------- Daten ---------- */
 
@@ -73,8 +73,14 @@
   function geheZu(ziel) { $('meldung').replaceChildren(); history.pushState({ ...ziel, tiefe: history.state.tiefe + 1 }, ''); zeichne(); }
   function ersetze(ziel) { history.replaceState({ ...ziel, tiefe: history.state.tiefe }, ''); zeichne(); }
   function zurueck() { if (history.state.tiefe > 0) history.back(); else ersetze({ seite: 'wand' }); }
-  function oeffneRoute(id) { app.zustand.foto = {}; ausloeser = document.activeElement?.id; (breit.matches || history.state.route ? ersetze : geheZu)({ seite: history.state.seite, route: id }); }
-  function schliesseRoute() { if (breit.matches) ersetze({ seite: history.state.seite }); else zurueck(); }
+  function oeffneRoute(id) { app.zustand.foto = {}; ausloeser = document.activeElement?.id; (history.state.route ? ersetze : geheZu)({ seite: history.state.seite, route: id }); }
+  function schliesseRoute() { zurueck(); }
+  /* Am PC ist die Route ein Pop-up: Esc oder ein Klick daneben schließt es, außer ein Kommentar ist angefangen. Das Kreuz schließt immer. */
+  const popup = () => document.body.classList.contains('ueber') && !document.querySelector('dialog[open]'), daneben = e => !seite.contains(e.target) && !e.target.closest?.('.hinweise'), angefangen = () => !!seite.querySelector('textarea')?.value.trim();
+  let druck = false;
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && popup() && !angefangen()) schliesseRoute(); });
+  addEventListener('pointerdown', e => { druck = popup() && daneben(e); }, true);
+  addEventListener('click', e => { if (druck && breit.matches && popup() && daneben(e) && !angefangen()) schliesseRoute(); druck = false; }, true);
   /* Zwischen den Bereichen: Die Zurück-Taste führt von überall zur Wand, nicht durch alle besuchten Bereiche */
   function geheTab(ziel) {
     const s = history.state; app.zustand.eintrag.meldung = null;
@@ -103,7 +109,7 @@
     if (history.state.fuer === 'zettel') { vomZettel = null; const z = app.zustand.zettel; z.wahl[history.state.marke] = { route: id, neu: true }; await speicher.einstellung('zettel', { text: z.text, wahl: z.wahl }); await lade(); zurueck(); app.abgleich.lauf(); melde('Route hinzugefügt'); return; }
     entwurf = null;
     if (neue && history.state.fuer === 'eintragen') { Object.assign(app.zustand.eintrag, { farbe: '', grad: '', route: id }); await lade(); zurueck(); app.abgleich.lauf(); }
-    else if (neue) { Object.assign(app.zustand, { weg: false, ort: '', farbe: '', grad: '', status: '' }); await lade(); ersetze({ seite: 'wand', route: id }); app.abgleich.lauf(); }
+    else if (neue) { Object.assign(app.zustand, { weg: false, ort: '', farbe: '', grad: '', status: '' }); await lade(); ersetze({ seite: 'wand', route: breit.matches ? undefined : id }); if (breit.matches) $('r-' + id)?.focus(); app.abgleich.lauf(); }
     else { await lade(); zurueck(); app.abgleich.lauf(); }
     melde(neue ? 'Route hinzugefügt' : 'Änderungen gespeichert');
   }
@@ -124,7 +130,7 @@
     if (s.seite === 'bearbeiten' && !route(s.route)) { ersetze({ seite: 'wand' }); return; }
     if (s.seite !== 'bearbeiten' && entwurf?.id) entwurf = null;
     if (!s.wahl) app.zustand.wahl = null;
-    const offen = app.offen(), r = offen && route(offen), ueber = !!r && !breit.matches;
+    const offen = app.offen(), r = offen && route(offen), ueber = !!r;
     const jetzt = { seite: s.seite, route: offen }, gleich = zuvor.seite === jetzt.seite, dieselbe = zuvor.route === offen;
 
     /* Was gerade eingetippt wird, wo man steht und was den Fokus hat, bleibt beim Neuzeichnen erhalten */
@@ -135,7 +141,7 @@
     else haupt.replaceChildren(s.seite === 'einstellungen' ? Boulder.einstellungen.einstellungen(app) : s.seite === 'eintragen' ? Boulder.eintragen.seite(app) : s.seite === 'zettel' ? Boulder.zettelseite.seite(app) : s.seite === 'sessions' ? Boulder.sessionseite.seite(app) : s.seite === 'statistik' ? Boulder.statistikseite.seite(app) : Boulder.wand.wand(app));
     seite.replaceChildren(...(r ? [Boulder.routenseite(app, r)] : []));
     maleBalken(); gefragt = offeneFragen();
-    document.body.className = [(s.seite === 'wand' && !app.zustand.wahl && app.daten.routen.length) || (['sessions', 'statistik'].includes(s.seite) && r) ? 'zweispaltig' : '', ueber ? 'ueber' : '', app.zustand.wahl || FORMULARE.includes(s.seite) ? '' : 'mitnav'].join(' ');
+    document.body.className = [ueber ? 'ueber' : '', app.zustand.wahl || FORMULARE.includes(s.seite) ? '' : 'mitnav'].join(' ');
     haupt.inert = balken.inert = $('nav').inert = ueber;
     document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (s.seite === 'zettel' || s.fuer === 'zettel' ? 'eintragen' : FORMULARE.includes(s.seite) ? 'wand' : s.seite) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 
