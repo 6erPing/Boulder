@@ -156,7 +156,10 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
 
-  history.replaceState({ seite: 'wand', tiefe: 0 }, '');
+  /* Ein Tipp auf eine Mitteilung führt gleich in den richtigen Bereich: #freunde beim Öffnen, sonst eine Nachricht von sw.js */
+  const bereich = z => G.bereiche.some(([b]) => b === z);
+  history.replaceState({ seite: bereich(location.hash.slice(1)) ? location.hash.slice(1) : 'wand', tiefe: 0 }, '', location.hash ? location.pathname + location.search : undefined);
+  navigator.serviceWorker?.addEventListener('message', e => { if (bereich(e.data) && !document.querySelector('dialog[open]')) geheTab(e.data); });
   await lade();
   zeichne();
   app.abgleich.lauf();

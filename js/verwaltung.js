@@ -24,6 +24,7 @@ window.Boulder = window.Boulder || {};
       if (s.seite !== 'bearbeiten' && entwurf?.id) entwurf = null;
       if (!s.wahl) app.zustand.wahl = null;
     },
+    geaendert: app => Boulder.melder.pflege(app),
     seite: (app, s) => s.seite === 'neu' || s.seite === 'bearbeiten' ? formular(app, s) : s.seite === 'freunde' ? Boulder.personen.seite(app) : s.seite === 'listen' ? Boulder.listen.seite(app) : s.seite === 'einstellungen' ? Boulder.einstellungen.seite(app) : Boulder.wand.seite(app),
     leiste: app => app.zustand.wahl && Boulder.wand.wahlleiste(app),
     einstellungen: app => [Boulder.griffbild.abschnitt(app), Boulder.sicherung.abschnitt(app)],

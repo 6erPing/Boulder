@@ -9,10 +9,18 @@ window.Boulder = window.Boulder || {};
   const alsText = o => base64(new TextEncoder().encode(JSON.stringify(o)));
 
   /* Weist die App beim Nachrichtendienst aus (RFC 8292). Der geheime Schlüssel verlässt das Gerät nie. */
+  const inhalt = (endpunkt, absender, exp) => `${alsText({ typ: 'JWT', alg: 'ES256' })}.${alsText({ aud: new URL(endpunkt).origin, exp, sub: absender })}`;
+  const unterschreibe = async (schluessel, text) => base64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, schluessel.geheim, new TextEncoder().encode(text)));
   async function anmeldung(schluessel, endpunkt, absender, jetzt = Date.now()) {
-    const inhalt = `${alsText({ typ: 'JWT', alg: 'ES256' })}.${alsText({ aud: new URL(endpunkt).origin, exp: Math.floor(jetzt / 1000) + HALBER_TAG, sub: absender })}`;
-    const unterschrift = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, schluessel.geheim, new TextEncoder().encode(inhalt));
-    return `vapid t=${inhalt}.${base64(unterschrift)}, k=${base64(schluessel.offen)}`;
+    const text = inhalt(endpunkt, absender, Math.floor(jetzt / 1000) + HALBER_TAG);
+    return `vapid t=${text}.${await unterschreibe(schluessel, text)}, k=${base64(schluessel.offen)}`;
+  }
+  /* Anmeldungen für die nächsten gut 90 Tage, denn wann jemand einen Code anfragt, weiß niemand. Code.gs setzt sie mit denselben Zahlen wieder zusammen. */
+  const ABSTAND = 22 * 3600, VORRAT = 100;
+  async function vorrat(speicher, jetzt = Date.now()) {
+    const { schluessel, endpunkt } = await abo(speicher), absender = location.origin, ab = Math.floor(jetzt / 1000) + ABSTAND;
+    const alle = await Promise.all(Array.from({ length: VORRAT }, (_, i) => unterschreibe(schluessel, inhalt(endpunkt, absender, ab + i * ABSTAND))));
+    return { endpunkt, absender, k: base64(schluessel.offen), ab, vorrat: alle.join(''), bis: (ab + (VORRAT - 1) * ABSTAND) * 1000 };
   }
   async function holeSchluessel(speicher) {
     const da = await speicher.einstellung('push'); if (da) return da;
@@ -28,17 +36,23 @@ window.Boulder = window.Boulder || {};
   async function frageErlaubnis() {
     if (await Notification.requestPermission() !== 'granted') throw new Error('Benachrichtigungen sind nicht erlaubt. Erlaube sie in den Einstellungen des Handys für diese App und tippe dann noch einmal');
   }
-  /* Wohin das Script den Anstoß schickt und womit es sich dort ausweist */
-  async function adresse(speicher) {
+  /* Meldet dieses Gerät beim Nachrichtendienst an */
+  async function abo(speicher) {
     const schluessel = await holeSchluessel(speicher);
     const dienst = await Promise.race([navigator.serviceWorker.ready, new Promise((_, nein) => setTimeout(() => nein(new Error('Die App ist noch nicht fertig geladen. Schließe sie ganz und öffne sie noch einmal')), 10000))]);
-    let abo;
+    if (dienst.scope !== new URL('./', location.href).href) throw new Error('Die App ist noch nicht fertig geladen. Schließe sie ganz und öffne sie noch einmal'); // sonst wäre es die andere App
+    let da;
     try {
-      abo = await dienst.pushManager.getSubscription(); const k = abo?.options.applicationServerKey;
-      if (k && base64(k) !== base64(schluessel.offen)) { await abo.unsubscribe(); abo = null; }
-      abo ||= await dienst.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: schluessel.offen });
+      da = await dienst.pushManager.getSubscription(); const k = da?.options.applicationServerKey;
+      if (k && base64(k) !== base64(schluessel.offen)) { await da.unsubscribe(); da = null; }
+      da ||= await dienst.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: schluessel.offen });
     } catch (f) { throw new Error(`Das Handy konnte sich nicht für Nachrichten anmelden (${f.name}: ${f.message})`); }
-    return { endpunkt: abo.endpoint, anmeldung: await anmeldung(schluessel, abo.endpoint, location.origin) };
+    return { schluessel, endpunkt: da.endpoint };
+  }
+  /* Wohin das Script den Anstoß schickt und womit es sich dort ausweist */
+  async function adresse(speicher) {
+    const { schluessel, endpunkt } = await abo(speicher);
+    return { endpunkt, anmeldung: await anmeldung(schluessel, endpunkt, location.origin) };
   }
 
   async function sende(speicher) {
@@ -144,5 +158,5 @@ window.Boulder = window.Boulder || {};
     return box;
   }
 
-  Boulder.nachricht = { abschnitt, anmeldung, plane };
+  Boulder.nachricht = { abschnitt, anmeldung, plane, vorrat, frageErlaubnis, erlaubt, moeglich, offen: async speicher => { const s = await speicher.einstellung('push'); return s ? base64(s.offen) : ''; } };
 })();

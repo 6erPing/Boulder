@@ -6,7 +6,7 @@ window.Boulder = window.Boulder || {};
 
   async function rufe(app, aktion, daten) {
     const z = app.zustand.personen, a = await V.rufe(await app.speicher.einstellung('zugang'), aktion, daten);
-    Object.assign(z, { liste: a.personen, am: Date.now(), fehler: '' }); app.zeichne(); return a.personen;
+    Object.assign(z, { liste: a.personen, melden: a.melden, am: Date.now(), fehler: '' }); app.zeichne(); return a.personen;
   }
   /* Bei jedem Besuch und sobald der Abgleich eine Änderung meldet, etwa wenn jemand seinen Code benutzt hat */
   function hole(app) {
@@ -67,6 +67,7 @@ window.Boulder = window.Boulder || {};
       app.verbunden && !z.liste && !z.fehler && el('p', { className: 'mut' }, 'Lädt'),
       ich && !ich.name && el('div', { className: 'leer', id: 'meinname' }, el('p', {}, 'Wie heißt du? Ohne Namen stehst du bei deinen Freunden als „Admin“ in der Rangliste'), knopf('Namen eingeben', () => aendere(app, ich))),
       gruppe('neu', 'Code weitergeben', l.filter(p => !p.ich && p.code && !p.dabei_seit).reverse()), gruppe('dabei', 'Dabei', l.filter(p => p.ich || (p.code && p.dabei_seit))), gruppe('ohne', 'Ohne Code', l.filter(p => !p.ich && !p.code)),
+      Boulder.melder.abschnitt(app),
       z.liste && l.length < 2 && el('p', { className: 'mut' }, 'Noch keine Freunde. Wer die App öffnet, kann einen Code anfragen und erscheint dann hier. Fünf Anfragen am Tag sind möglich'));
   }
 

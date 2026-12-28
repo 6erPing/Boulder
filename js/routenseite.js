@@ -26,7 +26,7 @@ window.Boulder = window.Boulder || {};
     const griffe = el('div', { className: 'f2' }), maleGriffe = i => { const mit = fotos[i].griffe?.length; griffe.replaceChildren(...(pflegt ? [knopf(mit ? 'Griffe ändern' : 'Griffe antippen', () => Boulder.griffbild.oeffne(app, fotos[i]))] : []), ...(mit ? [Boulder.griffbild.schalter('btn')] : [])); };
     if (fotos.length) leiste = Boulder.fotoleiste.leiste(app.bilder, fotos, {
       start: merk.route === r.id ? Math.min(merk.i, fotos.length - 1) : 0, wechsel: i => { if (app.zustand.foto.route === r.id && app.zustand.foto.i === i && griffe.firstChild) return; app.zustand.foto = { route: r.id, i }; maleGriffe(i); },
-      antippen: i => Boulder.fotoleiste.vollbild(app.bilder, fotos, i, j => { if (leiste.isConnected) { Boulder.fotoleiste.zeige(leiste, j, 'sofort'); leiste.firstElementChild.focus({ preventScroll: true }); } })
+      antippen: i => Boulder.fotoleiste.vollbild(app.bilder, fotos, i, j => { if (leiste.isConnected) { Boulder.fotoleiste.zeige(leiste, j, 'sofort'); leiste.firstElementChild.focus({ preventScroll: true }); } else { app.zustand.foto = { route: r.id, i: j }; app.zeichne(); } })
     });
 
     if (fotos.length) maleGriffe(merk.route === r.id ? Math.min(merk.i, fotos.length - 1) : 0);
