@@ -27,11 +27,11 @@ window.Boulder = window.Boulder || {};
       }
     }
 
-    /* Griffe, die ein altes Script verworfen hat, und wartende Wertungen gehen nach seiner Erneuerung raus. Ergibt true, wenn es etwas nachzureichen gibt. */
+    /* Griffe, die ein altes Script verworfen hat (nur die Verwaltung darf Fotos ändern), und wartende Wertungen gehen nach seiner Erneuerung raus. Ergibt true, wenn es etwas nachzureichen gibt. */
     async function neueFassung(version) {
       const bisher = await speicher.einstellung('scriptFassung'); // leer: vor dem ersten Abgleich
       if (bisher === version) return false;
-      const mit = version >= MIT_GRIFFEN && (bisher || 1) < MIT_GRIFFEN ? (await speicher.alle('Bilder')).filter(b => b.griffe?.length) : [];
+      const mit = art !== 'boulder' && version >= MIT_GRIFFEN && (bisher || 1) < MIT_GRIFFEN ? (await speicher.alle('Bilder')).filter(b => b.griffe?.length) : [];
       for (const b of mit) await speicher.speichere('Bilder', { id: b.id });
       const ohneFlash = version >= MIT_FREUNDEN && bisher && bisher < MIT_FREUNDEN ? (await speicher.alle('Begehungen')).filter(g => typeof g.flash === 'boolean') : [];
       for (const g of ohneFlash) await speicher.speichere('Begehungen', { id: g.id });
@@ -66,12 +66,13 @@ window.Boulder = window.Boulder || {};
       if (!zugang) return setze({ art: 'aus', offen: await zaehle() });
       setze({ art: 'laeuft', offen: await zaehle() });
       try {
+        if (art === 'boulder') await speicher.verwirfAbgelehnte('Bilder'); // bis zum 28.12.2026 schickten neue Geräte Fotos zurück, die sie nicht ändern dürfen
         await zeilen(zugang);
         await fotos(zugang);
         await tauscheSchluessel(zugang).catch(() => {});
-        const zuletzt = Date.now(), abgelehnt = (await speicher.offene()).filter(o => o.grund).length;
+        const zuletzt = Date.now(), abgelehnt = (await speicher.offene()).filter(o => o.grund);
         await speicher.einstellung('zuletzt', zuletzt);
-        setze({ art: abgelehnt ? 'fehler' : 'fertig', offen: await zaehle(), zuletzt, text: abgelehnt ? 'Google hat Einträge nicht angenommen, zum Beispiel weil ein Text zu lang ist' : '' });
+        setze({ art: abgelehnt.length ? 'fehler' : 'fertig', offen: await zaehle(), zuletzt, text: !abgelehnt.length ? '' : abgelehnt.some(o => o.grund === 'rolle') ? 'Google hat Einträge nicht angenommen, weil sie sich nur in der Verwaltung ändern lassen' : 'Google hat Einträge nicht angenommen, zum Beispiel weil ein Text zu lang ist' });
       } catch (f) {
         setze({ art: f.art === 'netz' || f.art === 'beschaeftigt' ? 'wartet' : 'fehler', grund: f.art, offen: await zaehle(), text: f.message });
       }

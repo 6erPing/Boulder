@@ -75,6 +75,16 @@ window.Boulder = window.Boulder || {};
         if (gemeinsam) l.einstellungen.put(gemeinsam, 'gemeinsam');
       }),
 
+      /* Nimmt abgelehnte Änderungen dieser Tabelle zurück: Beim nächsten Abgleich kommt alles neu von Google und gewinnt */
+      verwirfAbgelehnte: tabelle => in_(['zeilen', 'offen', 'einstellungen'], 'readwrite', async l => {
+        const weg = (await fertig(l.offen.getAll())).filter(o => o.tabelle === tabelle && o.grund === 'rolle'); if (!weg.length) return;
+        for (const { id } of weg) {
+          const da = await fertig(l.zeilen.get([tabelle, id]));
+          l.zeilen.put({ ...da, zeile: { ...da.zeile, geaendert_am: new Date(0).toISOString() } }); l.offen.delete([tabelle, id]);
+        }
+        l.einstellungen.put(0, 'stand');
+      }),
+
       /* Für eine andere Google-Tabelle: alles noch einmal schicken */
       allesOffen: () => in_(['zeilen', 'offen', 'fotos', 'einstellungen'], 'readwrite', async l => {
         for (const z of await fertig(l.zeilen.getAll())) l.offen.put({ tabelle: z.tabelle, id: z.id });
