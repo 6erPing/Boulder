@@ -5,12 +5,12 @@ window.Boulder = window.Boulder || {};
   const { el, symbol, grossGriff, schriftAuf, knopf, feld, auswahl, heute } = Boulder.bau, R = Boulder.routen;
   const NEU = '+';
 
-  function formular(app, route, vorlage) {
+  function formular(app, route) {
     const neueId = Boulder.speicher.neueId, neu = !route;
     const e = neu
-      ? { id: neueId(), neu, farben: [app.zustand.farbe || ''], schwierigkeit: app.zustand.grad || '', meine_wertung: '', ort: app.zustand.ort || '', ende: 'top', geschraubt_am: '', links: [], fotos: [], weg: [], kommentar: '', kommentarId: neueId(), ...vorlage, ...(vorlage && { farben: [...vorlage.farben] }) }
-      : { ...route, neu, farben: [...route.farben], links: [...route.links], fotos: Boulder.wand.fotosVon(app.daten, route.id).map(b => ({ id: b.id, reihenfolge: b.reihenfolge, griffe: b.griffe })), weg: [], kommentar: '', kommentarId: neueId() };
-    let farbeGewaehlt = !neu || !!vorlage?.farben[0]; // sonst darf ein Scan die Farbe vorschlagen
+      ? { id: neueId(), neu, farben: [app.zustand.farbe || ''], schwierigkeit: app.zustand.grad || '', ort: app.zustand.ort || '', ende: 'top', geschraubt_am: '', links: [], fotos: [], weg: [], }
+      : { ...route, neu, farben: [...route.farben], links: [...route.links], fotos: Boulder.wand.fotosVon(app.daten, route.id).map(b => ({ id: b.id, reihenfolge: b.reihenfolge, griffe: b.griffe })), weg: [] };
+    let farbeGewaehlt = !neu; // sonst darf ein Scan die Farbe vorschlagen
     let linkfelder = e.links.length ? [...e.links] : [''], inArbeit = 0, speichert = false;
 
     /* Teile, die sich nach einer Eingabe ändern */
@@ -76,7 +76,7 @@ window.Boulder = window.Boulder || {};
       hinweis.textContent = f.length ? 'Es fehlt noch: ' + f.join(', ').replace(/, ([^,]+)$/, ' und $1') : '';
     }
 
-    const zahlen = app.GRADE, datum = el('input', { className: 'inp', type: 'date', id: 'geschraubt', value: e.geschraubt_am || '', max: heute(), onchange: ev => { e.geschraubt_am = ev.target.value; } });
+    const datum = el('input', { className: 'inp', type: 'date', id: 'geschraubt', value: e.geschraubt_am || '', max: heute(), onchange: ev => { e.geschraubt_am = ev.target.value; } });
     const form = el('form', { className: 'formular', noValidate: true, async onsubmit(ev) {
       ev.preventDefault(); if (fertig.disabled) return;
       const eingegeben = linkfelder.filter(t => t.trim()), sauber = eingegeben.map(R.link), i = sauber.indexOf(null);
@@ -86,11 +86,9 @@ window.Boulder = window.Boulder || {};
       catch (f) { fehler.textContent = `Nicht vollständig gespeichert: ${f.message}. Tippe noch einmal auf ${neu ? 'Hinzufügen' : 'Speichern'}`; }
       speichert = false; pruefe();
     } }, kopf,
-      el('div', { className: 'f2' }, farben, auswahl('Schwierigkeit', [['', 'Wählen'], ...zahlen], e.schwierigkeit, w => { e.schwierigkeit = w; maleKopf(); pruefe(); }, { id: 'schwierigkeit' }),
-        ort, auswahl('Deine Wertung', [['', 'Noch keine'], ...zahlen], e.meine_wertung, w => { e.meine_wertung = w; }, { id: 'wertung' }),
-        auswahl('Ende', [['top', 'Top-Griff'], ['topout', 'Top-Out']], e.ende, w => { e.ende = w; }, { id: 'ende' }), feld('Geschraubt am, optional', datum)),
+      el('div', { className: 'f2' }, farben, auswahl('Schwierigkeit', [['', 'Wählen'], ...app.GRADE], e.schwierigkeit, w => { e.schwierigkeit = w; maleKopf(); pruefe(); }, { id: 'schwierigkeit' }),
+        ort, auswahl('Ende', [['top', 'Top-Griff'], ['topout', 'Top-Out']], e.ende, w => { e.ende = w; }, { id: 'ende' }), feld('Geschraubt am, optional', datum)),
       el('div', {}, el('span', { className: 'lab' }, 'Fotos'), fotos, fototext),
-      neu && feld('Kommentar, optional', el('textarea', { className: 'inp', id: 'kommentar', value: e.kommentar, maxLength: 5000, oninput: ev => { e.kommentar = ev.target.value; } })),
       links, el('div', { className: 'stapel' }, fehler, fertig, hinweis));
     maleKopf(); maleFarben(); maleOrt(); maleFotos(); maleLinks(); pruefe();
     form.nimm = nimm;

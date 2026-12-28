@@ -12,7 +12,7 @@ window.Boulder = window.Boulder || {};
     return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
   }
 
-  async function oeffnen(name = 'boulder') {
+  async function oeffnen(name = 'boulder') { // die Verwaltung hat ihren eigenen Speicher
     const anfrage = indexedDB.open(name, 1);
     anfrage.onupgradeneeded = () => {
       const db = anfrage.result;

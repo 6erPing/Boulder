@@ -8,6 +8,7 @@ window.Boulder = window.Boulder || {};
     beschaeftigt: 'Google ist gerade beschäftigt, die App versucht es gleich noch einmal',
     format: 'Das Script versteht die App nicht. Wahrscheinlich ist im Script eine alte Fassung',
     berechtigung: 'Dem Google Script fehlt eine Erlaubnis. Führe dort im Editor einmal „einrichten“ aus und bestätige alle Berechtigungen',
+    rolle: 'Mit diesem Code darf die App das nicht',
     foto_fehlt: 'Das Foto ist noch nicht bei Google angekommen',
     intern: 'Im Google Script ist etwas schiefgegangen'
   };

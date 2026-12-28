@@ -4,7 +4,6 @@ window.Boulder = window.Boulder || {};
   const { el, symbol, griff, knopf, feld, auswahl, melde } = Boulder.bau, S = Boulder.sessions, Z = Boulder.zeit, R = Boulder.routen, K = Boulder.zettel;
   const REGELN = [['25.12. 18-20:30', 'Neue Session. Die Uhrzeit darf fehlen'], ['blau 6', 'Farbe und Schwierigkeit, mehr muss nicht sein'], ['blau 6/7', 'Offiziell 6, du gibst ihr 7'], ['gelb+schwarz 5', 'Zweifarbige Route'],
     ['3x', 'Drei Versuche. Ohne Angabe zählt es als einer'], ['offen', 'Nicht geschafft. Ohne Angabe gilt sie als geschafft'], ['pilz, topout', 'Ort und Ende, falls mehrere Routen passen'], [': Text', 'Kommentar zur Route'], ['klimmzüge 11', 'Übung und Zahl']];
-  const ART = { Farben: 'Neue Farbe', Orte: 'Neuer Ort', Uebungen: 'Neue Übung' };
   const tabelle = () => el('table', { className: 'regeln' }, el('tbody', {}, REGELN.map(([k, t]) => el('tr', {}, el('th', { scope: 'row' }, k), el('td', {}, t)))));
 
   const gelesen = app => K.lies(app.zustand.zettel, app.daten, { nochBis: app.zustand.nochBis });
@@ -30,17 +29,16 @@ window.Boulder = window.Boulder || {};
     if (foto) app.bilder.setze(f.firstChild, foto);
     return f;
   }
-  const neueRoute = (app, z) => { app.zustand.vorlage = { farben: z.farben, schwierigkeit: String(z.grad), meine_wertung: z.wertung ? String(z.wertung) : '', ort: z.ort, ende: z.ende || 'top', kommentar: z.kommentar }; app.geheZu({ seite: 'neu', fuer: 'zettel', marke: z.key }); };
   const ueberspringe = (app, z) => knopf('Überspringen', () => waehle(app, z.key, { weg: true }), { className: 'link' });
 
   function zeile(app, z, i) {
-    const { daten, zustand } = app, k = zustand.zettel, r = z.route && daten.routen.find(r => r.id === z.route), u = z.art === 'uebung' && daten.uebungen.find(x => x.id === z.uebung), id = 'z' + i;
+    const { daten, zustand } = app, k = zustand.zettel, r = z.route && daten.routen.find(r => r.id === z.route), u = z.art === 'uebung' && daten.uebungen.find(x => x.id === z.uebung), id = 'z' + i, bisher = r && R.meineWertung(daten, r);
     if (z.weg) return el('li', { className: 'notiz weg' }, el('span'), el('p', { className: 'mut' }, `Übersprungen: ${z.roh}`), knopf('Doch nicht', () => waehle(app, z.key, {}), { className: 'link', id: id + 'zurueck' }));
     const auf = z.lesbar && (!r || k.auf[z.key]), hinweis = z.hinweis && el('p', { className: 'warnung' }, z.hinweis);
     const text = u && !z.problem ? [el('p', {}, `${u.name} ${S.wert(u, z.wert)}`), hinweis]
       : z.lesbar ? [el('p', {}, r ? Boulder.wand.name(daten, r) : z.roh, r && el('span', { className: 'grad' }, ` ${r.schwierigkeit}`)),
         !r && el('p', { className: 'warnung' }, z.problem),
-        el('p', { className: 'sec' }, [S.versuche(z.versuche), z.geschafft ? 'geschafft' : 'noch offen', z.wertung && `deine Wertung ${z.wertung}${r?.meine_wertung && r.meine_wertung !== z.wertung ? ` statt ${r.meine_wertung}` : ''}`].filter(Boolean).join(', ')),
+        el('p', { className: 'sec' }, [S.versuche(z.versuche), z.geschafft ? 'geschafft' : 'noch offen', z.wertung && `deine Wertung ${z.wertung}${bisher && bisher !== z.wertung ? ` statt ${bisher}` : ''}`].filter(Boolean).join(', ')),
         z.kommentar && el('p', { className: 'sec' }, `Kommentar: ${z.kommentar}`), hinweis]
         : [el('p', {}, z.roh), el('p', { className: 'warnung' }, z.problem)];
     const zeichen = r ? bildchen(app, r) : el('div', { className: 'foto keins' }, z.lesbar ? griff(z.farben.map(f => daten.farben.find(x => x.id === f)?.farbwert).filter(Boolean)) : symbol(z.problem ? 'frage' : 'haken'));
@@ -48,8 +46,8 @@ window.Boulder = window.Boulder || {};
     const kacheln = [...new Set([...(z.passende || []), ...(z.passende?.length > 1 && !k.auf[z.key] ? [] : z.aehnliche || []), ...(r ? [r] : [])])];
     const klaeren = auf ? el('div', { className: 'klaeren' }, kacheln.length > 0 && !z.passende.length && !r && el('p', { className: 'sec' }, 'War es eine davon?'),
       kacheln.length > 0 && el('div', { className: 'match' }, kacheln.map(x => Boulder.eintragen.kachel(app, x, x === r, () => waehle(app, z.key, { route: x.id }), id + 'm-'))),
-      el('div', { className: 'reihe umbruch' }, knopf('Neue Route', () => neueRoute(app, z), { className: z.passende.length ? 'link' : 'btn', id: id + 'neu' }, 'plus'), ueberspringe(app, z)))
-      : z.problem && el('div', { className: 'reihe umbruch klaeren' }, (z.vorschlaege || []).map(([tab, name]) => knopf(ART[tab], () => app.legeAn(tab, name), { id: id + tab, 'aria-label': `${ART[tab]} ${name}` }, 'plus')), ueberspringe(app, z));
+      el('div', { className: 'reihe' }, ueberspringe(app, z)))
+      : z.problem && el('div', { className: 'reihe klaeren' }, ueberspringe(app, z));
     return el('li', { className: 'notiz' + (z.problem ? ' offen' : '') }, zeichen, el('div', {}, text), r && !k.auf[z.key] && knopf('Ändern', () => { k.auf[z.key] = true; male(app); }, { className: 'link', id: id + 'aendern', 'aria-label': `Zuordnung ändern: ${z.roh}` }), klaeren);
   }
 
@@ -62,8 +60,8 @@ window.Boulder = window.Boulder || {};
       g.zeilen.length > 0 && el('ul', { className: 'notizen' }, g.zeilen.map((z, n) => zeile(app, z, `${i}-${n}`))));
   }
   function fuelle(app) {
-    const a = gelesen(app);
-    vorschau.replaceChildren(...(a.gruppen.length ? [el('h2', { className: 'h3' }, 'So versteht es die App'), ...a.gruppen.map((g, i) => gruppe(app, g, i))] : []));
+    const a = gelesen(app), unbekannt = a.gruppen.some(g => g.zeilen.some(z => !z.weg && z.unbekannt));
+    vorschau.replaceChildren(...(a.gruppen.length ? [el('h2', { className: 'h3' }, 'So versteht es die App'), ...(unbekannt ? [el('p', { className: 'sec' }, 'Neue Routen, Farben, Orte und Übungen legst du in der Verwaltung an. Danach erkennt die App sie hier von selbst')] : []), ...a.gruppen.map((g, i) => gruppe(app, g, i))] : []));
   }
   function male(app) {
     const fokus = document.activeElement?.id, imText = document.activeElement === eingabe;

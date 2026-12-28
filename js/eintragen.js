@@ -2,7 +2,7 @@
 window.Boulder = window.Boulder || {};
 (() => {
   const { el, symbol, griff, schriftAuf, knopf, feld, auswahl } = Boulder.bau, S = Boulder.sessions, R = Boulder.routen;
-  const NEU = '+', leer = () => ({ tab: 'route', farbe: '', grad: '', route: '', versuche: 1, geschafft: true, uebung: '', wert: '', ziele: null, mehr: false, meldung: null });
+  const leer = () => ({ tab: 'route', farbe: '', grad: '', route: '', versuche: 1, geschafft: true, uebung: '', wert: '', ziele: null, mehr: false, meldung: null });
 
   /* Läuft eine Session, ist sie gewählt, sonst die neueste. Solange ein vergessenes Stopp ungeklärt ist, keine. */
   function ziele(app) {
@@ -55,23 +55,22 @@ window.Boulder = window.Boulder || {};
     const kopf = el('div', { className: 'feldkopf flach', style: farbe ? `--h:${farbe};--o:${vorn};--ob:${vorn === '#ffffff' ? '#171717' : '#ffffff'}` : null }, el('h1', { className: 'vh' }, 'Eintragen'),
       el('div', { className: 'reihe' }, istRoute && a.route && el('span', { className: 'riese' }, String(a.route.schwierigkeit)), Boulder.sessionseite.lauf(app)));
 
-    const zurRoute = () => app.geheZu({ seite: 'neu', fuer: 'eintragen' }), filter = e.farbe || e.grad;
+    const filter = e.farbe || e.grad;
     const teilRoute = () => [
       el('div', { className: 'f2' }, auswahl('Farbe', [['', 'Alle'], ...R.sortiert(daten.farben).map(f => [f.id, f.name])], e.farbe, w => setze({ farbe: w }), { id: 'eintragfarbe', farbe: daten.farben.find(f => f.id === e.farbe)?.farbwert }),
         auswahl('Schwierigkeit', [['', 'Alle'], ...app.GRADE], e.grad, w => setze({ grad: w }), { id: 'eintraggrad' })),
-      a.passende.length ? el('div', {}, el('span', { className: 'lab' }, 'Welche Route?'), el('div', { className: 'match' }, a.passende.map(r => kachel(app, r, a.route === r, () => setze({ route: a.route === r ? '' : r.id })))), knopf('Neue Route', zurRoute, { className: 'link' }, 'plus'))
-        : el('div', { className: 'leer' }, el('p', {}, filter ? 'Keine Route passt zu dieser Auswahl' : 'Noch keine Route angelegt'), el('div', { className: 'reihe umbruch' }, knopf('Neue Route', zurRoute, {}, 'plus'), filter && knopf('Filter zurücksetzen', () => setze({ farbe: '', grad: '' })))),
+      a.passende.length ? el('div', {}, el('span', { className: 'lab' }, 'Welche Route?'), el('div', { className: 'match' }, a.passende.map(r => kachel(app, r, a.route === r, () => setze({ route: a.route === r ? '' : r.id })))))
+        : el('div', { className: 'leer' }, el('p', {}, filter ? 'Keine Route passt zu dieser Auswahl' : 'Noch keine Route. Neue Routen kommen aus der Verwaltung'), filter && knopf('Filter zurücksetzen', () => setze({ farbe: '', grad: '' }))),
       el('div', { className: 'zaehler' }, knopf('', () => setze({ versuche: e.versuche - 1 }), { id: 'weniger', 'aria-label': 'Ein Versuch weniger', disabled: e.versuche < 2 }, 'minus'), el('p', { className: 'grad', 'aria-live': 'polite' }, S.versuche(e.versuche)),
         knopf('', () => setze({ versuche: e.versuche + 1 }), { id: 'mehr', 'aria-label': 'Ein Versuch mehr', disabled: e.versuche > 98 }, 'plus')),
       el('div', {}, el('span', { className: 'lab' }, 'Ergebnis'), zweier('ergebnis-', [[true, 'Geschafft'], [false, 'Noch offen']], e.geschafft, w => setze({ geschafft: w })))
     ];
 
     const teilUebung = () => {
-      const neue = async () => { const id = await app.legeAn('Uebungen'); if (id) setze({ uebung: id }); else app.zeichne(); };
-      if (!a.uebung) return [el('div', { className: 'leer' }, el('p', {}, 'Lege eine Übung an, zum Beispiel Klimmzüge. Dann hältst du hier deine Werte fest'), knopf('Neue Übung', neue, {}, 'plus'))];
+      if (!a.uebung) return [el('div', { className: 'leer' }, el('p', {}, 'Noch keine Übung. Lege in der Verwaltung eine an, zum Beispiel Klimmzüge. Dann hältst du hier deine Werte fest'))];
       const best = S.rekord(daten, a.uebung.id), wert = el('input', { className: 'inp', id: 'wert', inputmode: 'decimal', autocomplete: 'off', value: e.wert, enterKeyHint: 'done', oninput: () => { e.wert = wert.value; e.meldung = null; app.maleBalken(); } });
       return [el('form', { className: 'f2', noValidate: true, onsubmit(ev) { ev.preventDefault(); fuegeHinzu(app); } },
-        auswahl('Übung', [...uebungen(app).map(u => [u.id, u.name]), [NEU, 'Neue Übung anlegen']], a.uebung.id, w => w === NEU ? neue() : setze({ uebung: w }), { id: 'uebung' }), feld(a.uebung.einheit, wert)),
+        auswahl('Übung', uebungen(app).map(u => [u.id, u.name]), a.uebung.id, w => setze({ uebung: w }), { id: 'uebung' }), feld(a.uebung.einheit, wert)),
         el('p', { className: 'sec' }, best ? `Rekord: ${S.wert(a.uebung, best.wert)} am ${Boulder.zeit.kurz(daten.sessions.find(s => s.id === best.session).start)}` : 'Noch kein Wert eingetragen')];
     };
 

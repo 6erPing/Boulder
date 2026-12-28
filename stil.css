@@ -135,8 +135,11 @@ input[type=date].inp{text-align:left}
 .zahl{position:absolute;right:12px;bottom:12px;padding:4px 8px;border-radius:6px;background:#171717e0;color:#fff;font-size:13px}
 .innen{padding:20px 16px 32px;display:grid;gap:24px}
 .titel{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:center;font-size:24px;line-height:28px;overflow-wrap:anywhere}
-.angaben{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.angaben{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:end}.angaben .gross{margin-bottom:-6px}
 .gross{font-size:32px;line-height:36px;font-weight:500}
+.listenkopf{display:grid;gap:4px}
+.bewertungen li{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;min-height:28px;font-variant-numeric:tabular-nums}
+.balkenbahn span{display:block;height:8px;border-radius:2px 4px 4px 2px;background:var(--sec)}
 .links a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--sec);text-underline-offset:3px}
 .kommentar{border-top:1px solid var(--line);padding-top:12px}
 .kommentar p{white-space:pre-wrap;overflow-wrap:anywhere}

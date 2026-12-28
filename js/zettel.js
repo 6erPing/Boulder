@@ -50,7 +50,7 @@ window.Boulder = window.Boulder || {};
   }
 
   function routenzeile(t, daten) {
-    const i = t.indexOf(':'), text = (i < 0 ? t : t.slice(0, i)).trim(), z = { art: 'route', farben: [], ort: '', ende: '', kommentar: i < 0 ? '' : t.slice(i + 1).trim(), problem: '', vorschlaege: [] };
+    const i = t.indexOf(':'), text = (i < 0 ? t : t.slice(0, i)).trim(), z = { art: 'route', farben: [], ort: '', ende: '', kommentar: i < 0 ? '' : t.slice(i + 1).trim(), problem: '', unbekannt: false };
     const namen = [...nachLaenge(daten.farben).map(x => ['farbe', muster(alsMuster(x.name) + ENDE), x.id]), ...nachLaenge(daten.orte).map(x => ['ort', muster(alsMuster(x.name) + ENDE), x.id])];
     const fremd = [], doppelt = []; let p = 0, zuletztFremd = false;
     const einmal = (feld, wert, name) => { if (z[feld] && z[feld] !== wert) doppelt.push(name); else z[feld] = wert; };
@@ -73,10 +73,10 @@ window.Boulder = window.Boulder || {};
     z.geschafft = z.ergebnis !== 'offen';
 
     if (fremd.length) {
-      const gross = t => t.charAt(0).toLocaleUpperCase('de') + t.slice(1), name = gross(fremd[0]), nurWort = /^[\p{L}][\p{L}\p{M}\s.-]*$/u.test(name), uebung = text.match(muster(`^([\\p{L}][\\p{L}\\p{M}\\s.-]*?)\\s+\\+?${ZAHL}${EINHEIT}$`, 'iu'));
+      const uebung = text.match(muster(`^([\\p{L}][\\p{L}\\p{M}\\s.-]*?)\\s+\\+?${ZAHL}${EINHEIT}$`, 'iu'));
       z.problem = `„${fremd.join('“ und „')}“ kennt die App nicht`;
-      if (z.farben.length) z.vorschlaege = nurWort ? [['Orte', name], ['Farben', name]] : [];
-      else z.vorschlaege = [...(uebung && !z.ort && !z.ergebnis ? [['Uebungen', gross(uebung[1])]] : []), ...(nurWort && z.grad ? [['Farben', name]] : [])];
+      /* Könnte ein neuer Ort, eine neue Farbe oder Übung sein */
+      z.unbekannt = !!uebung || ((z.farben.length > 0 || !!z.grad) && /^[\p{L}][\p{L}\p{M}\s.-]*$/u.test(fremd[0]));
     } else if (doppelt.length) z.problem = `Hier stehen zwei ${doppelt[0]}`;
     else if (!z.farben.length || !z.grad) z.problem = `Es fehlt ${!z.farben.length ? 'die Farbe' : 'die Schwierigkeit'}`;
     else if (z.farben.length > 3) z.problem = 'Mehr als drei Farben gehen nicht';
@@ -106,7 +106,7 @@ window.Boulder = window.Boulder || {};
     return g.sessions.find(s => !getrennt(s))?.id || 'neu';
   }
 
-  /* zettel: { text, wahl }. wahl merkt sich je Zeile, was du geklärt hast: { route, neu, weg } oder { ziel } bei einer Session.
+  /* zettel: { text, wahl }. wahl merkt sich je Zeile, was du geklärt hast: { route, weg } oder { ziel } bei einer Session.
      Der Schlüssel ist der Text der Zeile, damit die Wahl beim Weiterschreiben an ihrer Zeile bleibt. */
   function lies({ text, wahl }, daten, { nochBis, jetzt = new Date() } = {}) {
     const gruppen = [], gezaehlt = {}; let g = null;
@@ -128,9 +128,10 @@ window.Boulder = window.Boulder || {};
         if (z.art === 'uebung') { if (s && !z.problem && daten.uebungseintraege.some(u => u.session === s.id && u.uebung === z.uebung && u.wert === z.wert)) z.hinweis = 'Dieser Wert steht schon in der Session'; continue; }
         if (!z.lesbar) continue;
         Object.assign(z, suche(daten, z, s ? Z.datum(s.start) : g.tag));
-        const gewaehlt = daten.routen.find(r => r.id === w.route); z.neu = !!gewaehlt && !!w.neu;
+        const gewaehlt = daten.routen.find(r => r.id === w.route); 
         z.route = (gewaehlt || (z.passende.length === 1 ? z.passende[0] : null))?.id || '';
-        if (!z.route) z.problem = z.passende.length ? `${z.passende.length} Routen passen. Welche war es?` : 'Diese Route kennt die App noch nicht';
+        if (!z.route) z.problem = z.passende.length ? `${z.passende.length} Routen passen. Welche war es?` : 'Diese Route gibt es noch nicht';
+        z.unbekannt = !z.route && !z.passende.length;
         const schon = z.route && s && R.stand(daten).get(z.route)?.sessions.get(s.id); if (schon) z.hinweis = `In dieser Session stehen schon ${S.versuche(schon.versuche)}, diese kommen dazu`;
       }
     }
@@ -152,10 +153,9 @@ window.Boulder = window.Boulder || {};
         for (const z of g.zeilen.filter(z => !z.weg)) {
           if (z.art === 'uebung') { await lege('Uebungseintraege', { uebung: z.uebung, session, wert: z.wert }); continue; }
           await lege('Begehungen', { route: z.route, session, versuche: z.versuche, geschafft: z.geschafft });
-          if (z.neu) continue; // Wertung und Kommentar hat schon das Formular gespeichert
-          const r = daten.routen.find(r => r.id === z.route);
-          if (z.wertung && r.meine_wertung !== z.wertung) await aendere('Routen', r, { meine_wertung: z.wertung });
-          if (z.kommentar) await lege('Kommentare', { route: z.route, text: z.kommentar, erstellt_am: new Date().toISOString() });
+          const r = daten.routen.find(r => r.id === z.route), bisher = R.meineWertung(daten, r);
+          if (z.wertung && bisher !== z.wertung) { await R.bewerte(speicher, r.id, z.wertung); weg.push(() => R.bewerte(speicher, r.id, bisher)); }
+          if (z.kommentar && !daten.kommentare?.some(k => k.route === r.id && k.text === z.kommentar)) await lege('Kommentare', { route: z.route, text: z.kommentar, erstellt_am: new Date().toISOString() });
         }
       }
     } catch (f) { await zurueck(); throw f; }

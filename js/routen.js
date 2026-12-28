@@ -27,6 +27,23 @@ window.Boulder = window.Boulder || {};
   const STATUS = { neu: 'Neu', offen: 'Offen', geschafft: 'Geschafft' };
   const status = (daten, id) => { const s = stand(daten).get(id); return !s?.sessions.size ? 'neu' : s.geschafft ? 'geschafft' : 'offen'; };
 
+  /* Wertungen: Bis Freunde dazukommen, gibt es nur eine Person. Die ID folgt aus Route und Person, so überschreibt jede ihre eigene Wertung, auch von zwei Geräten aus. */
+  const ICH = '00000000-0000-4000-8000-000000000001';
+  const wertungsId = (route, person = ICH) => [...route].map((z, i) => z === '-' ? z : (parseInt(z, 16) ^ parseInt(person[i], 16)).toString(16)).join('');
+  /* Früher stand die eigene Wertung an der Route. Sie zählt mit, bis es eine neue gibt, auch eine zurückgenommene. */
+  function wertungen(daten, r) {
+    const l = (daten.wertungen || []).filter(w => w.route === r.id).map(w => ({ person: w.person, wert: w.wert }));
+    if (r.meine_wertung && !l.some(w => w.person === ICH)) l.push({ person: ICH, wert: r.meine_wertung });
+    return l.filter(w => w.wert);
+  }
+  const meineWertung = (daten, r) => wertungen(daten, r).find(w => w.person === ICH)?.wert || null;
+  const bewerte = (speicher, route, wert) => speicher.speichere('Wertungen', { id: wertungsId(route), route, person: ICH, wert: +wert || null });
+  /* Wie oft welche Stufe vergeben wurde, leichteste zuerst */
+  function verteilung(daten, r) {
+    const w = wertungen(daten, r).map(x => x.wert);
+    return { anzahl: w.length, schnitt: w.length ? w.reduce((a, b) => a + b, 0) / w.length : null, stufen: [...new Set(w)].sort((a, b) => a - b).map(stufe => ({ stufe, anzahl: w.filter(x => x === stufe).length })) };
+  }
+
   function gruppen(daten, { weg, ort, farbe, grad, status: st }) {
     const passen = daten.routen.filter(r => (!st || status(daten, r.id) === st) && !!r.abgeschraubt_am === !!weg && (!ort || r.ort === ort) && (!farbe || r.farben.includes(farbe)) && (!grad || r.schwierigkeit === +grad))
       .sort((a, b) => (weg ? b.abgeschraubt_am.localeCompare(a.abgeschraubt_am) : 0) || angelegt(b.id) - angelegt(a.id));
@@ -56,7 +73,7 @@ window.Boulder = window.Boulder || {};
   /* Alle IDs stehen schon im Entwurf. Bricht das Speichern ab, macht ein zweiter Versuch einfach weiter. */
   async function sichere(speicher, e) {
     await speicher.speichere('Routen', {
-      id: e.id, farben: e.farben.filter(Boolean), schwierigkeit: +e.schwierigkeit, meine_wertung: +e.meine_wertung || null, ort: e.ort,
+      id: e.id, farben: e.farben.filter(Boolean), schwierigkeit: +e.schwierigkeit, ort: e.ort,
       ende: e.ende, geschraubt_am: e.geschraubt_am || null, links: e.links, ...(e.neu && { abgeschraubt_am: null })
     });
     for (const [i, f] of e.fotos.entries()) {
@@ -66,15 +83,15 @@ window.Boulder = window.Boulder || {};
       f.reihenfolge = i; f.griffeNeu = false;
     }
     for (const id of e.weg) { await speicher.loesche('Bilder', id); await speicher.loescheFoto(id); }
-    if (e.kommentar.trim()) await kommentiere(speicher, e.id, e.kommentar, e.kommentarId);
   }
 
-  const kommentiere = (speicher, route, text, id = Boulder.speicher.neueId()) =>
-    speicher.speichere('Kommentare', { id, route, text: text.trim(), erstellt_am: new Date().toISOString() });
+  const kommentiere = (speicher, route, text) =>
+    speicher.speichere('Kommentare', { id: Boulder.speicher.neueId(), route, text: text.trim(), erstellt_am: new Date().toISOString() });
 
   async function loesche(speicher, daten, id) {
     for (const b of daten.bilder.filter(b => b.route === id)) { await speicher.loesche('Bilder', b.id); await speicher.loescheFoto(b.id); }
     for (const k of daten.kommentare.filter(k => k.route === id)) await speicher.loesche('Kommentare', k.id);
+    for (const w of daten.wertungen.filter(w => w.route === id)) await speicher.loesche('Wertungen', w.id);
     for (const g of daten.begehungen.filter(g => g.route === id)) await speicher.loesche('Begehungen', g.id);
     await speicher.loesche('Routen', id);
   }
@@ -89,5 +106,5 @@ window.Boulder = window.Boulder || {};
     for (const [n, x] of l.entries()) if (x.reihenfolge !== n) await speicher.speichere(tabelle, { id: x.id, reihenfolge: n });
   }
 
-  Boulder.routen = { FARBEN, STATUS, stand, status, angelegt, sortiert, gruppen, fehlt, link, nameFehler, benutzt, sichere, kommentiere, loesche, schraubeAb, verschiebe };
+  Boulder.routen = { FARBEN, STATUS, stand, status, angelegt, sortiert, gruppen, fehlt, link, wertungsId, meineWertung, bewerte, verteilung, nameFehler, benutzt, sichere, kommentiere, loesche, schraubeAb, verschiebe };
 })();

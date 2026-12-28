@@ -36,7 +36,7 @@ window.Boulder = window.Boulder || {};
       geschafft.push(r); const st = stufen[r.schwierigkeit - 1]; if (!st) continue;
       st.alle++; if (ids.has(flash(v, start))) st.flash++;
     }
-    const hoch = Math.max(0, ...geschafft.map(r => r.schwierigkeit)), abweichung = geklettert.filter(r => r.meine_wertung).map(r => r.meine_wertung - r.schwierigkeit);
+    const hoch = Math.max(0, ...geschafft.map(r => r.schwierigkeit)), abweichung = geklettert.map(r => [r, R.meineWertung(daten, r)]).filter(x => x[1]).map(([r, w]) => w - r.schwierigkeit);
     const vor = art !== 'alles' && g && kann(g, art, anker, -1) ? alle.filter(s => drin(s, anfang(art, schiebe(art, anker, -1)))).length : null;
     return {
       sessions, vorher: vor, dauern, dauerSchnitt: dauern.length ? Math.round(summe / dauern.length) : null, dauerSumme: summe, geschafft, stufen, flash: stufen.reduce((n, s) => n + s.flash, 0),

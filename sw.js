@@ -1,37 +1,10 @@
-/* Legt alle Dateien der App als ein Paket auf dem Gerät ab, damit sie ohne Netz startet.
-   VERSION und DATEIEN schreibt werkzeug/version.js. */
-const VERSION = '0fce0dd756f1';
-const DATEIEN = ["./","bilder/symbol-180.png","bilder/symbol-192.png","bilder/symbol-512.png","bilder/symbol.svg","index.html","js/abgleich.js","js/app.js","js/bausteine.js","js/bilder.js","js/einstellungen.js","js/eintragen.js","js/formular.js","js/fotoleiste.js","js/fotos.js","js/griffbild.js","js/griffe.js","js/nachricht.js","js/routen.js","js/routenseite.js","js/scan.js","js/schwenk.js","js/sessions.js","js/sessionseite.js","js/sicherung.js","js/speicher.js","js/statistik.js","js/statistikseite.js","js/verbindung.js","js/wand.js","js/zeit.js","js/zettel.js","js/zettelseite.js","manifest.webmanifest","stil.css"];
-const PAKET = 'boulder-' + VERSION;
-
-addEventListener('install', e => e.waitUntil((async () => {
-  const paket = await caches.open(PAKET);
-  await paket.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' })));
-  await skipWaiting();
-})()));
-
-addEventListener('activate', e => e.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name.startsWith('boulder-') && name !== PAKET) await caches.delete(name);
-  await clients.claim();
-})()));
-
-/* Eigene Dateien kommen vom Gerät, die Schrift nach dem ersten Laden auch. Anfragen an das Google Script laufen unverändert durch. */
-addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const url = new URL(e.request.url);
-  if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) { e.respondWith(schrift(e.request)); return; }
-  if (url.origin !== location.origin) return;
-  const ziel = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith(caches.open(PAKET).then(p => p.match(ziel, { ignoreSearch: true })).then(treffer => treffer || fetch(e.request)));
-});
-
-async function schrift(anfrage) {
-  const lager = await caches.open('schrift-boulder'), da = await lager.match(anfrage);
-  if (da) return da;
-  const neu = await fetch(anfrage);
-  if (neu.ok) await lager.put(anfrage, neu.clone());
-  return neu;
-}
+/* Service Worker von Boulder: Start ohne Netz und die Erinnerung. VERSION und DATEIEN schreibt werkzeug/version.js. */
+const NAME = 'boulder';
+const VERSION = '57c8f6c322cd';
+const DATEIEN = ["./","bilder/symbol-180.png","bilder/symbol-192.png","bilder/symbol-512.png","bilder/symbol.svg","index.html","js/abgleich.js","js/app.js","js/bausteine.js","js/bilder.js","js/einstellungen.js","js/eintragen.js","js/fotoleiste.js","js/fotos.js","js/griffbild.js","js/griffe.js","js/klettern.js","js/nachricht.js","js/routen.js","js/routenseite.js","js/sessions.js","js/sessionseite.js","js/speicher.js","js/statistik.js","js/statistikseite.js","js/verbindung.js","js/wand.js","js/zeit.js","js/zettel.js","js/zettelseite.js","manifest.webmanifest","stil.css"];
+/* Die Verwaltung liegt im Unterordner und hat ihren eigenen Service Worker */
+const fremd = url => url.pathname.startsWith(new URL('verwaltung/', registration.scope).pathname);
+importScripts('js/paket.js');
 
 /* Anstoß vom Google Script über den Nachrichtendienst des Handys. Er sagt nicht, worum es geht, das steht auf dem Gerät. */
 addEventListener('push', e => e.waitUntil((async () => {

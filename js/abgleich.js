@@ -2,39 +2,43 @@
    status().art: aus (nicht verbunden), laeuft, fertig, wartet (kein Netz), fehler */
 window.Boulder = window.Boulder || {};
 (() => {
-  const PAKET = 100, SCRIPT_VERSION = 1, MIT_GRIFFEN = 2; // ab dieser Fassung speichert das Script auch Griffe
+  const PAKET = 100, SCRIPT_VERSION = 1, MIT_GRIFFEN = 2, MIT_WERTUNGEN = 3; // ab diesen Fassungen speichert das Script auch Griffe und einzelne Wertungen
   const { rufe, Fehler } = Boulder.verbindung;
 
   const alsText = blob => new Promise((ok, nein) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1]); l.onerror = () => nein(l.error); l.readAsDataURL(blob); });
   const alsBlob = text => { const t = atob(text), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return new Blob([b], { type: 'image/jpeg' }); };
 
-  function starte(speicher, melde = () => {}) {
-    let status = { art: 'aus', offen: 0 }, laeuft = null, nochmal = false;
+  /* art: verwaltung oder boulder, also welche der beiden Apps das ist */
+  function starte(speicher, melde = () => {}, art = '') {
+    let status = { art: 'aus', offen: 0 }, laeuft = null, nochmal = false, rolle = '';
     const setze = neu => { status = { ...status, text: '', ...neu }; melde(status); };
     const zaehle = async () => (await speicher.offene()).length + (await speicher.offeneFotos()).length;
 
     async function zeilen(zugang) {
       for (;;) {
-        const paket = (await speicher.offene()).filter(o => !o.grund).slice(0, PAKET), seit = await speicher.einstellung('stand') || 0;
+        /* Was ein altes Script noch nicht kennt, wartet auf dem Gerät */
+        const fassung = await speicher.einstellung('scriptFassung') || 1;
+        const paket = (await speicher.offene()).filter(o => !o.grund && (fassung >= MIT_WERTUNGEN || o.tabelle !== 'Wertungen')).slice(0, PAKET), seit = await speicher.einstellung('stand') || 0;
         const a = await rufe(zugang, 'abgleich', { seit, aenderungen: paket.map(({ tabelle, zeile }) => ({ tabelle, zeile })) });
-        await speicher.uebernehme({ gesendet: paket, ...a });
-        if (await griffeNachreichen(a.version || 1)) continue;
+        await speicher.uebernehme({ gesendet: paket, ...a }); rolle = a.rolle || '';
+        if (await neueFassung(a.version || 1)) continue;
         setze({ art: 'laeuft', offen: await zaehle() });
         if (paket.length < PAKET) return;
       }
     }
 
-    /* Griffe, die ein altes Script verworfen hat, gehen nach seiner Erneuerung noch einmal raus */
-    async function griffeNachreichen(version) {
+    /* Griffe, die ein altes Script verworfen hat, und wartende Wertungen gehen nach seiner Erneuerung raus. Ergibt true, wenn es etwas nachzureichen gibt. */
+    async function neueFassung(version) {
       const bisher = await speicher.einstellung('scriptFassung'); // leer: vor dem ersten Abgleich
       if (bisher === version) return false;
       const mit = version >= MIT_GRIFFEN && (bisher || 1) < MIT_GRIFFEN ? (await speicher.alle('Bilder')).filter(b => b.griffe?.length) : [];
       for (const b of mit) await speicher.speichere('Bilder', { id: b.id });
       await speicher.einstellung('scriptFassung', version);
-      return mit.length > 0;
+      return mit.length > 0 || (version >= MIT_WERTUNGEN && (await speicher.offene()).some(o => o.tabelle === 'Wertungen'));
     }
     /* Bleiben Griffe vorerst nur auf diesem Gerät? */
-    const griffeNurHier = async () => !!await speicher.einstellung('zugang') && (await speicher.einstellung('scriptFassung') || MIT_GRIFFEN) < MIT_GRIFFEN;
+    const nurHier = async noetig => !!await speicher.einstellung('zugang') && (await speicher.einstellung('scriptFassung') || noetig) < noetig;
+    const griffeNurHier = () => nurHier(MIT_GRIFFEN), wertungenNurHier = () => nurHier(MIT_WERTUNGEN);
 
     async function fotos(zugang) {
       /* Erst die Fotos lesen, dann die Einträge: Der Eintrag wird immer vor seinem Foto gespeichert,
@@ -49,6 +53,12 @@ window.Boulder = window.Boulder || {};
       }
     }
 
+    /* Boulder braucht den Schlüssel der Verwaltung nicht. Ist alles gesendet, nimmt sie den eigenen, der Routen nur lesen darf. */
+    async function tauscheSchluessel(zugang) {
+      if (art !== 'boulder' || rolle !== 'verwaltung' || await zaehle()) return;
+      const { schluessel } = await rufe(zugang, 'zugang'); await speicher.einstellung('zugang', { ...zugang, schluessel });
+    }
+
     async function einLauf() {
       const zugang = await speicher.einstellung('zugang');
       if (!zugang) return setze({ art: 'aus', offen: await zaehle() });
@@ -56,6 +66,7 @@ window.Boulder = window.Boulder || {};
       try {
         await zeilen(zugang);
         await fotos(zugang);
+        await tauscheSchluessel(zugang).catch(() => {});
         const zuletzt = Date.now(), abgelehnt = (await speicher.offene()).filter(o => o.grund).length;
         await speicher.einstellung('zuletzt', zuletzt);
         setze({ art: abgelehnt ? 'fehler' : 'fertig', offen: await zaehle(), zuletzt, text: abgelehnt ? 'Google hat Einträge nicht angenommen, zum Beispiel weil ein Text zu lang ist' : '' });
@@ -74,13 +85,14 @@ window.Boulder = window.Boulder || {};
     async function verbinde(adresse, schluessel) {
       const zugang = { adresse, schluessel }, a = await rufe(zugang, 'ping');
       if (a.version < SCRIPT_VERSION) throw new Fehler('format');
+      if (art === 'verwaltung' && a.rolle === 'boulder') throw new Fehler('eingabe', 'Das ist der Code für Boulder. Nimm aus dem Blatt „Einrichtung“ den Code für die Verwaltung');
       await laeuft;
       const bisher = await speicher.einstellung('kennung');
       if (bisher && bisher !== a.kennung) await speicher.allesOffen();
       await speicher.einstellung('kennung', a.kennung);
       await speicher.einstellung('zugang', zugang);
-      /* Legt den Code fürs Handy in die Tabelle. Klappt das nicht, geht Verbinden trotzdem. */
-      await rufe(zugang, 'verbindung', { adresse }).catch(() => {});
+      /* Legt die Codes für beide Apps in die Tabelle. Klappt das nicht, geht Verbinden trotzdem. */
+      if (a.rolle !== 'boulder') await rufe(zugang, 'verbindung', { adresse }).catch(() => {});
     }
 
     async function foto(id, art) {
@@ -93,7 +105,7 @@ window.Boulder = window.Boulder || {};
       return blob;
     }
 
-    return { lauf, verbinde, foto, griffeNurHier, status: () => status };
+    return { lauf, verbinde, foto, griffeNurHier, wertungenNurHier, status: () => status };
   }
 
   Boulder.abgleich = { starte };
