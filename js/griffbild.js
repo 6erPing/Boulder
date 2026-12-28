@@ -29,28 +29,52 @@ window.Boulder = window.Boulder || {};
   const wurzel = document.documentElement, aus = () => wurzel.dataset.griffe === 'aus', wort = () => aus() ? 'Griffe hervorheben' : 'Griffe ausblenden';
   let merke = () => {};
   function stelle(weg) { wurzel.dataset.griffe = weg ? 'aus' : 'an'; document.querySelectorAll('.griffschalter').forEach(b => { b.textContent = wort(); }); merke(weg); }
-  async function starte(speicher) { if (await speicher.einstellung('griffeAus')) stelle(true); merke = weg => speicher.einstellung('griffeAus', weg); stelleAussehen(await speicher.einstellung('griffbild')); }
+  async function starte(s) {
+    if (await s.einstellung('griffeAus')) stelle(true);
+    merke = weg => s.einstellung('griffeAus', weg); speicher = s;
+    /* Bis zum 28.12.2026 wurden immer beide Werte gemerkt. Was der Vorgabe entspricht, hat niemand selbst gewählt. */
+    const alt = await s.einstellung('griffbild') || {};
+    eigen = await s.einstellung('griffbildEigen') || Object.fromEntries(Object.keys(VORGABE).filter(k => k in alt && alt[k] !== VORGABE[k]).map(k => [k, alt[k]]));
+    standard = { ...VORGABE, ...await s.einstellung('griffbildStandard') }; wende();
+  }
 
-  /* Umrandung und Abdunklung in Prozent, eingestellt in den Einstellungen. Beim Antippen gilt beides nicht, dort muss man die Griffe immer erkennen. */
-  let aussehen = { linie: true, dunkel: 75 };
-  function stelleAussehen(neu) { aussehen = { ...aussehen, ...neu }; wurzel.dataset.umrandung = aussehen.linie ? 'an' : 'aus'; wurzel.style.setProperty('--dunkel', aussehen.dunkel / 100); }
+  /* Umrandung und Abdunklung in Prozent. Es gilt der Standard aus der Verwaltung, außer jemand hat in den Einstellungen selbst etwas gewählt.
+     Beim Antippen gilt beides nicht, dort muss man die Griffe immer erkennen. */
+  const VORGABE = { linie: true, dunkel: 75 };
+  let speicher, eigen = {}, standard = VORGABE, zeigeEigenes = () => {}; // zeigeEigenes: hält den Abschnitt in den Einstellungen aktuell
+  const aussehen = () => ({ ...standard, ...eigen });
+  function wende() { const a = aussehen(); wurzel.dataset.umrandung = a.linie ? 'an' : 'aus'; wurzel.style.setProperty('--dunkel', a.dunkel / 100); zeigeEigenes(); }
+  /* Kommt bei jedem Abgleich mit */
+  function setzeStandard(neu) {
+    if (!speicher || (neu.linie === standard.linie && neu.dunkel === standard.dunkel)) return;
+    standard = { linie: neu.linie, dunkel: neu.dunkel }; speicher.einstellung('griffbildStandard', standard); wende();
+  }
 
   /* Gemalte Wand für die Vorschau, solange auf keinem eigenen Foto Griffe markiert sind */
   const PROBE = ['300,560 390,520 470,560 450,640 350,660', '760,300 880,270 930,350 850,420 750,390', '1150,620 1260,600 1300,690 1210,760 1120,710', '1560,280 1680,300 1700,390 1590,430 1520,360'];
   const probewand = () => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="450" viewBox="0 0 2000 900"><path fill="#a39d92" d="M0 0h2000v900H0z"/><path fill="#8d877d" d="M0 900 700 0H0z"/>${PROBE.map(p => `<polygon fill="#2560c4" points="${p}"/>`).join('')}<g fill="#cf342c"><circle cx="560" cy="250" r="60"/><circle cx="980" cy="640" r="70"/><circle cx="1780" cy="680" r="60"/></g></svg>`);
 
-  function abschnitt(app) {
+  /* Vorschau mit beiden Reglern. aendere(werte) bei jeder Bewegung, sichere() beim Loslassen. fest: Die Vorschau zeigt genau diese Werte statt der eigenen */
+  function regler(app, vorsilbe, { aendere, sichere, fest }) {
     const eigenes = app.daten.bilder.find(b => b.griffe?.length && !b.geloescht), foto = eigenes || { griffe: PROBE }, img = el('img', { alt: 'Vorschau der Hervorhebung' });
     if (eigenes) app.bilder.setze(img, eigenes, 'gross'); else img.src = probewand();
-    const wert = el('output', { for: 'dunkel' }), hinweis = el('p', { className: 'mut', role: 'status' });
-    const zeige = () => { wert.textContent = aussehen.dunkel + ' %'; hinweis.textContent = !aussehen.linie && !aussehen.dunkel ? 'So sind die Griffe auf dem Foto nicht hervorgehoben' : 'Gilt für alle Fotos auf diesem Gerät'; };
-    const sichere = () => app.speicher.einstellung('griffbild', aussehen);
-    const linie = el('input', { type: 'checkbox', role: 'switch', className: 'schieber', id: 'umrandung', checked: aussehen.linie, onchange: () => { stelleAussehen({ linie: linie.checked }); zeige(); sichere(); } });
-    const dunkel = el('input', { type: 'range', id: 'dunkel', min: 0, max: 100, step: 5, oninput: () => { stelleAussehen({ dunkel: +dunkel.value }); zeige(); }, onchange: sichere }); dunkel.value = aussehen.dunkel;
-    zeige();
-    return el('section', { className: 'box', id: 'abschnitt-griffe' }, el('h2', { className: 'h3' }, 'Griffe hervorheben'), el('div', { className: 'foto griffprobe' }, img, ueber(img, foto, 'slice')),
-      el('label', { className: 'zeile', for: 'umrandung' }, 'Umrandung', linie),
-      el('div', {}, el('div', { className: 'zeile' }, el('label', { for: 'dunkel' }, 'Rest abdunkeln'), wert), dunkel), hinweis);
+    const probe = el('div', { className: 'foto griffprobe' }, img, ueber(img, foto, 'slice')), wert = el('output', { for: vorsilbe + 'dunkel' });
+    const linie = el('input', { type: 'checkbox', role: 'switch', className: 'schieber', id: vorsilbe + 'umrandung', onchange: () => { aendere({ linie: linie.checked }); sichere(); } });
+    const dunkel = el('input', { type: 'range', id: vorsilbe + 'dunkel', min: 0, max: 100, step: 5, oninput: () => aendere({ dunkel: +dunkel.value }), onchange: sichere });
+    const zeige = a => {
+      linie.checked = a.linie; dunkel.value = a.dunkel; wert.textContent = a.dunkel + ' %';
+      if (fest) { probe.dataset.umrandung = a.linie ? 'an' : 'aus'; probe.style.setProperty('--dunkel', a.dunkel / 100); }
+    };
+    return { zeige, teile: [probe, el('label', { className: 'zeile', for: linie.id }, 'Umrandung', linie), el('div', {}, el('div', { className: 'zeile' }, el('label', { for: dunkel.id }, 'Rest abdunkeln'), wert), dunkel)] };
+  }
+  const UNSICHTBAR = 'So sind die Griffe auf dem Foto nicht hervorgehoben', unsichtbar = a => !a.linie && !a.dunkel;
+
+  function abschnitt(app) {
+    const hinweis = el('p', { className: 'mut', role: 'status' }), sichere = () => speicher.einstellung('griffbildEigen', eigen);
+    const r = regler(app, '', { sichere, aendere: neu => { eigen = { ...eigen, ...neu }; wende(); } });
+    const zurueck = knopf('Wieder die Standard-Werte nehmen', () => { eigen = {}; wende(); sichere(); document.getElementById('umrandung')?.focus(); }, { className: 'link', id: 'griffe-standard' });
+    zeigeEigenes = () => { const a = aussehen(); r.zeige(a); zurueck.hidden = !Object.keys(eigen).length; hinweis.textContent = unsichtbar(a) ? UNSICHTBAR : 'Gilt für alle Fotos auf diesem Gerät'; }; zeigeEigenes();
+    return el('section', { className: 'box', id: 'abschnitt-griffe' }, el('h2', { className: 'h3' }, 'Griffe hervorheben'), r.teile, el('div', {}, zurueck), hinweis);
   }
   const schalter = klasse => knopf(wort(), () => stelle(!aus()), { className: 'griffschalter ' + klasse });
 
@@ -164,5 +188,5 @@ window.Boulder = window.Boulder || {};
     document.body.append(d); d.showModal(); zeige(anfangs); richte();
   }
 
-  Boulder.griffbild = { ueber, schalter, starte, abschnitt, oeffne };
+  Boulder.griffbild = { ueber, schalter, starte, abschnitt, regler, unsichtbar, UNSICHTBAR, standard: () => standard, setzeStandard, oeffne };
 })();

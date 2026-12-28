@@ -20,7 +20,7 @@ window.Boulder = window.Boulder || {};
         const fassung = await speicher.einstellung('scriptFassung') || 1;
         const paket = (await speicher.offene()).filter(o => !o.grund && (fassung >= MIT_WERTUNGEN || o.tabelle !== 'Wertungen')).slice(0, PAKET), seit = await speicher.einstellung('stand') || 0;
         const a = await rufe(zugang, 'abgleich', { seit, gemeinsam: (await speicher.einstellung('gemeinsam'))?.marke || '', aenderungen: paket.map(({ tabelle, zeile }) => ({ tabelle, zeile })) });
-        await speicher.uebernehme({ gesendet: paket, ...a }); rolle = a.rolle || ''; if (a.standard) Boulder.darstellung?.setzeStandard(a.standard.farbe);
+        await speicher.uebernehme({ gesendet: paket, ...a }); rolle = a.rolle || ''; if (a.standard) { Boulder.darstellung?.setzeStandard(a.standard.farbe); if (a.standard.griffe) Boulder.griffbild?.setzeStandard(a.standard.griffe); }
         if (await neueFassung(a.version || 1)) continue;
         setze({ art: 'laeuft', offen: await zaehle() });
         if (paket.length < PAKET) return;
@@ -113,7 +113,7 @@ window.Boulder = window.Boulder || {};
       return blob;
     }
 
-    return { lauf, verbinde, foto, griffeNurHier, wertungenNurHier, freundeFehlen, nurHier, status: () => status };
+    return { lauf, verbinde, foto, griffeNurHier, wertungenNurHier, freundeFehlen, status: () => status };
   }
 
   Boulder.abgleich = { starte };

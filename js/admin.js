@@ -3,8 +3,9 @@
 window.Boulder = window.Boulder || {};
 (() => {
   const { el, symbol, knopf, feld, auswahl, frage, melde } = Boulder.bau, S = Boulder.sessions, R = Boulder.routen, Z = Boulder.zeit, W = Boulder.wand;
-  const MIT_ADMIN = 6, SCHRITT = 20; // ab dieser Fassung kennt das Script Punkte, Rangliste und Standard-Farbe der Verwaltung
-  const leer = () => ({ zeit: 'monat', art: '', zahl: SCHRITT, sessions: 5 });
+  const MIT_ADMIN = 6, MIT_GRIFFWERTEN = 7, SCHRITT = 20; // ab diesen Fassungen kennt das Script Punkte, Rangliste und Standard-Farbe, dann auch die Standard-Werte für Griffe
+  const fassung = app => parseInt(app.daten.gemeinsam?.marke) || 0; // steht vorne in der Marke der Zusammenfassung
+  const leer = () => ({ zeit: 'monat', art: '', zahl: SCHRITT, sessions: 5, griffe: null });
   const wer = x => x.person || R.ICH, name = (app, id) => Boulder.freunde.name(app.daten, id), zahl = n => n.toLocaleString('de-DE');
   const routeText = (daten, id) => { const r = daten.routen.find(r => r.id === id); return `${W.name(daten, r)} ${r.schwierigkeit}`; };
 
@@ -134,11 +135,9 @@ window.Boulder = window.Boulder || {};
 
   async function rufe(app, aktion, daten) { await Boulder.verbindung.rufe(await app.speicher.einstellung('zugang'), aktion, daten); }
   const rang = (app, id, felder, text) => app.einmal(async () => { try { await rufe(app, 'person_rang', { id, ...felder }); await app.abgleich.lauf(); melde(text); } finally { app.zeichne(); } });
-  /* Punkte und Standard-Farbe kennt erst das neue Script */
   function hinweis(app) {
-    const p = el('p', { className: 'mut', id: 'altesscript', hidden: true }, 'Rangliste und Standard-Farbe brauchen die neue Fassung vom Google Script. Einträge ändern geht schon');
-    app.abgleich.nurHier(MIT_ADMIN).then(alt => { p.hidden = !alt; });
-    return p;
+    const f = fassung(app), was = f < MIT_ADMIN ? 'Rangliste und Standard-Werte' : 'Die Standard-Werte für Griffe';
+    return f > 0 && f < MIT_GRIFFWERTEN && el('p', { className: 'mut', id: 'altesscript' }, `${was} brauchen die neue Fassung vom Google Script. Einträge ändern geht schon`);
   }
 
   async function punkteFenster(app, x) {
@@ -164,12 +163,29 @@ window.Boulder = window.Boulder || {};
   }
   const plus = n => (n > 0 ? '+' : '−') + zahl(Math.abs(n));
 
-  function farbe(app) {
-    const wahl = Boulder.darstellung.farben('standard', 'Akzent-Farbe', Boulder.darstellung.standard(), f => app.einmal(async () => {
-      try { await rufe(app, 'standard', { farbe: f }); Boulder.darstellung.setzeStandard(f); melde('Neue Standard-Farbe für alle'); } finally { app.zeichne(); }
+  /* Beim Schieben kommen schnell mehrere Änderungen. Gesendet wird eine nach der anderen, am Ende gilt die letzte. */
+  let sendet = false;
+  async function sendeGriffe(app) {
+    const z = app.zustand.admin; if (sendet) return;
+    sendet = true;
+    try {
+      for (let g; g !== z.griffe;) { g = z.griffe; await rufe(app, 'standard', { griffe: g }); Boulder.griffbild.setzeStandard(g); }
+      melde('Neue Standard-Werte für alle');
+    } catch (f) { melde(`Nicht gespeichert: ${f.message}`); }
+    sendet = false; z.griffe = null; app.zeichne();
+  }
+
+  function standard(app) {
+    const D = Boulder.darstellung, B = Boulder.griffbild, z = app.zustand.admin, sperre = (teil, ab) => { if (fassung(app) < ab) teil.querySelectorAll('button, input').forEach(b => { b.disabled = true; }); return teil; };
+    const farbe = D.farben('standard', 'Akzent-Farbe', D.standard(), f => app.einmal(async () => {
+      try { await rufe(app, 'standard', { farbe: f }); D.setzeStandard(f); melde('Neue Standard-Farbe für alle'); } finally { app.zeichne(); }
     }));
-    if (!app.daten.gemeinsam?.rangliste) wahl.querySelectorAll('button').forEach(b => { b.disabled = true; });
-    return el('section', { className: 'box', id: 'abschnitt-standard' }, el('h2', { className: 'h3' }, 'Standard für alle'), wahl, el('p', { className: 'mut' }, 'Gilt in beiden Apps für alle, die keine eigene Farbe gewählt haben, sobald ihre App das nächste Mal Empfang hat'));
+    /* z.griffe: was gerade eingestellt, aber noch nicht bei Google ist */
+    const werte = () => z.griffe || B.standard(), leer = el('p', { className: 'mut', role: 'status' }), zeige = () => { r.zeige(werte()); leer.textContent = B.unsichtbar(werte()) ? B.UNSICHTBAR : ''; };
+    const r = B.regler(app, 'standard-', { fest: true, aendere: neu => { z.griffe = { ...werte(), ...neu }; zeige(); }, sichere: () => { if (z.griffe) sendeGriffe(app); } }); zeige();
+    return el('section', { className: 'box', id: 'abschnitt-standard' }, el('h2', { className: 'h3' }, 'Standard für alle'), sperre(farbe, MIT_ADMIN),
+      sperre(el('div', { className: 'stapel', id: 'standard-griffe', role: 'group', 'aria-label': 'Griffe hervorheben' }, el('span', { className: 'lab' }, 'Griffe hervorheben'), r.teile, leer), MIT_GRIFFWERTEN),
+      el('p', { className: 'mut' }, 'Gilt in beiden Apps für alle, die selbst nichts anderes eingestellt haben, sobald ihre App das nächste Mal Empfang hat'));
   }
 
   function seite(app) {
@@ -180,7 +196,7 @@ window.Boulder = window.Boulder || {};
         el('div', { className: 'chips' }, ARTEN.map(([w, t]) => el('button', { type: 'button', className: 'chip', id: 'art-' + (w || 'alle'), 'aria-pressed': String(z.art === w), onclick: () => { Object.assign(z, { art: w, zahl: SCHRITT }); app.zeichne(); } }, t))),
         alle.length ? el('div', { className: 'box liste' }, alle.slice(0, z.zahl).map(e => zeile(app, e, true, true))) : el('p', { className: 'mut' }, 'Noch nichts eingetragen'),
         alle.length > z.zahl && knopf('Ältere zeigen', () => { z.zahl += SCHRITT; app.zeichne(); })),
-      farbe(app));
+      standard(app));
   }
 
   /* ---------- Eine Person ---------- */

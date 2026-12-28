@@ -107,7 +107,7 @@
     const jetzt = { seite: s.seite, route: offen }, gleich = zuvor.seite === jetzt.seite, dieselbe = zuvor.route === offen;
 
     /* Was gerade eingetippt wird, wo man steht und was den Fokus hat, bleibt beim Neuzeichnen erhalten */
-    const eingaben = [...document.querySelectorAll('#haupt input[id], #haupt textarea[id], #seite input[id], #seite textarea[id]')].filter(e => e.type !== 'file').map(e => [e.id, e.value]);
+    const eingaben = [...document.querySelectorAll('#haupt input[id], #haupt textarea[id], #seite input[id], #seite textarea[id]')].filter(e => !['file', 'range', 'checkbox'].includes(e.type)).map(e => [e.id, e.value]);
     const fokus = document.activeElement?.id, oben = haupt.scrollTop, obenSeite = seite.scrollTop, quer = ['.chips', '.match'].map(k => [k, haupt.querySelector(k)?.scrollLeft]);
 
     /* Ein Formular bleibt als Ganzes stehen, alles andere entsteht neu */
