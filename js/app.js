@@ -12,7 +12,7 @@
   try { speicher = await Boulder.speicher.oeffnen(G.speicher); }
   catch { haupt.append(el('p', { className: 'fehler' }, 'Dieser Browser lässt die App nichts speichern. Öffne sie nicht im privaten Modus')); return; }
   navigator.storage?.persist?.().catch(() => {});
-  await Boulder.griffbild.starte(speicher);
+  await Boulder.griffbild.starte(speicher); await Boulder.fotoleiste.starte(speicher);
 
   const app = {
     art: G.art, speicher, daten: null, tabellen: Object.values(TABELLEN), verbunden: !!await speicher.einstellung('zugang'), GRADE: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(g => [String(g), g]),
