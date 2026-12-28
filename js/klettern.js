@@ -2,13 +2,15 @@
 window.Boulder = window.Boulder || {};
 Boulder.gesicht = {
   art: 'boulder', speicher: 'boulder', name: 'Boulder',
-  bereiche: [['wand', 'wand', 'Wand'], ['eintragen', 'plus', 'Eintragen'], ['sessions', 'buch', 'Sessions'], ['statistik', 'diagramm', 'Statistik'], ['einstellungen', 'regler', 'Einstellungen', 'nurbreit']],
-  unter: { zettel: 'eintragen' }, mitRoute: ['wand', 'sessions', 'statistik'], formulare: [],
+  bereiche: [['wand', 'wand', 'Wand'], ['eintragen', 'plus', 'Eintragen'], ['sessions', 'buch', 'Sessions'], ['statistik', 'diagramm', 'Statistik'], ['freunde', 'leute', 'Freunde'], ['einstellungen', 'regler', 'Einstellungen', 'nurbreit']],
+  unter: { zettel: 'eintragen', profil: 'freunde' }, mitRoute: ['wand', 'sessions', 'statistik', 'profil'], formulare: [],
   zustand: async speicher => ({
-    eintrag: Boulder.eintragen.leer(), zettel: { ...Boulder.zettel.leer(), ...await speicher.einstellung('zettel') }, statistik: Boulder.statistikseite.leer(),
+    eintrag: Boulder.eintragen.leer(), zettel: { ...Boulder.zettel.leer(), ...await speicher.einstellung('zettel') }, statistik: Boulder.statistikseite.leer(), freunde: { zeit: 'monat' },
     sessionzahl: 0, nochBis: await speicher.einstellung('nochBis') || {}
   }),
-  seite: (app, { seite }) => ({ eintragen: Boulder.eintragen, zettel: Boulder.zettelseite, sessions: Boulder.sessionseite, statistik: Boulder.statistikseite, einstellungen: Boulder.einstellungen }[seite] || Boulder.wand).seite(app),
+  /* Ohne Code und ohne Einträge gibt es nur den ersten Bildschirm */
+  anfang: app => !app.verbunden && !app.daten.routen.length && !app.daten.sessions.length,
+  seite: (app, s) => Boulder.gesicht.anfang(app) ? Boulder.anmelden.seite(app) : s.seite === 'profil' ? Boulder.freunde.profil(app, s) : ({ eintragen: Boulder.eintragen, zettel: Boulder.zettelseite, sessions: Boulder.sessionseite, statistik: Boulder.statistikseite, freunde: Boulder.freunde, einstellungen: Boulder.einstellungen }[s.seite] || Boulder.wand).seite(app),
   /* Leiste über der Navigation, je nach Ansicht */
   leiste(app, { seite: s }) {
     const d = app.daten;

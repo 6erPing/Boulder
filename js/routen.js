@@ -16,9 +16,10 @@ window.Boulder = window.Boulder || {};
     const m = new Map(daten.routen.map(r => [r.id, { versuche: 0, geschafft: false, sessions: new Map() }])), sessions = new Set(daten.sessions.map(s => s.id));
     for (const g of daten.begehungen) {
       const r = m.get(g.route); if (!r || !sessions.has(g.session)) continue;
-      if (!r.sessions.has(g.session)) r.sessions.set(g.session, { route: g.route, session: g.session, versuche: 0, geschafft: false, ids: [] });
+      if (!r.sessions.has(g.session)) r.sessions.set(g.session, { route: g.route, session: g.session, versuche: 0, geschafft: false, flash: null, ids: [] });
       const s = r.sessions.get(g.session);
       for (const x of [r, s]) { x.versuche += g.versuche || 0; x.geschafft ||= !!g.geschafft; }
+      if (g.flash === false) s.flash = false;
       s.ids.push(g.id);
     }
     gemerkt.set(daten, m);
@@ -27,17 +28,22 @@ window.Boulder = window.Boulder || {};
   const STATUS = { neu: 'Neu', offen: 'Offen', geschafft: 'Geschafft' };
   const status = (daten, id) => { const s = stand(daten).get(id); return !s?.sessions.size ? 'neu' : s.geschafft ? 'geschafft' : 'offen'; };
 
-  /* Wertungen: Bis Freunde dazukommen, gibt es nur eine Person. Die ID folgt aus Route und Person, so überschreibt jede ihre eigene Wertung, auch von zwei Geräten aus. */
+  /* Einträge ohne Person stammen von diesem Gerät oder aus der Zeit vor den Freunden */
+  const ich = daten => daten.ich || ICH, vonMir = (daten, x) => !x.person || x.person === ich(daten);
+
+  /* Wertungen: Die ID folgt aus Route und Person, so überschreibt jede ihre eigene Wertung, auch von zwei Geräten aus. */
   const ICH = '00000000-0000-4000-8000-000000000001';
   const wertungsId = (route, person = ICH) => [...route].map((z, i) => z === '-' ? z : (parseInt(z, 16) ^ parseInt(person[i], 16)).toString(16)).join('');
-  /* Früher stand die eigene Wertung an der Route. Sie zählt mit, bis es eine neue gibt, auch eine zurückgenommene. */
+  /* Früher stand die Wertung an der Route. Sie zählt mit, bis es eine neue gibt, auch eine zurückgenommene.
+     In Boulder kommen die Wertungen der anderen gezählt und ohne Namen vom Google Script. */
   function wertungen(daten, r) {
-    const l = (daten.wertungen || []).filter(w => w.route === r.id).map(w => ({ person: w.person, wert: w.wert }));
+    const l = (daten.wertungen || []).filter(w => w.route === r.id).map(w => ({ person: w.person || ich(daten), wert: w.wert })), andere = daten.gemeinsam?.wertungen;
     if (r.meine_wertung && !l.some(w => w.person === ICH)) l.push({ person: ICH, wert: r.meine_wertung });
-    return l.filter(w => w.wert);
+    if (!andere) return l.filter(w => w.wert);
+    return [...l.filter(w => w.wert && w.person === ich(daten)), ...Object.entries(andere[r.id] || {}).flatMap(([wert, n]) => Array.from({ length: n }, () => ({ person: '', wert: +wert })))];
   }
-  const meineWertung = (daten, r) => wertungen(daten, r).find(w => w.person === ICH)?.wert || null;
-  const bewerte = (speicher, route, wert) => speicher.speichere('Wertungen', { id: wertungsId(route), route, person: ICH, wert: +wert || null });
+  const meineWertung = (daten, r) => wertungen(daten, r).find(w => w.person === ich(daten))?.wert || null;
+  const bewerte = (speicher, route, wert, person = ICH) => speicher.speichere('Wertungen', { id: wertungsId(route, person), route, person, wert: +wert || null });
   /* Wie oft welche Stufe vergeben wurde, leichteste zuerst */
   function verteilung(daten, r) {
     const w = wertungen(daten, r).map(x => x.wert);
@@ -106,5 +112,5 @@ window.Boulder = window.Boulder || {};
     for (const [n, x] of l.entries()) if (x.reihenfolge !== n) await speicher.speichere(tabelle, { id: x.id, reihenfolge: n });
   }
 
-  Boulder.routen = { FARBEN, STATUS, stand, status, angelegt, sortiert, gruppen, fehlt, link, wertungsId, meineWertung, bewerte, verteilung, nameFehler, benutzt, sichere, kommentiere, loesche, schraubeAb, verschiebe };
+  Boulder.routen = { ICH, ich, vonMir, FARBEN, STATUS, stand, status, angelegt, sortiert, gruppen, fehlt, link, wertungsId, meineWertung, bewerte, verteilung, nameFehler, benutzt, sichere, kommentiere, loesche, schraubeAb, verschiebe };
 })();

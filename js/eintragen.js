@@ -2,7 +2,7 @@
 window.Boulder = window.Boulder || {};
 (() => {
   const { el, symbol, griff, schriftAuf, knopf, feld, auswahl } = Boulder.bau, S = Boulder.sessions, R = Boulder.routen;
-  const leer = () => ({ tab: 'route', farbe: '', grad: '', route: '', versuche: 1, geschafft: true, uebung: '', wert: '', ziele: null, mehr: false, meldung: null });
+  const leer = () => ({ tab: 'route', farbe: '', grad: '', route: '', versuche: 1, ergebnis: '', uebung: '', wert: '', ziele: null, mehr: false, meldung: null });
 
   /* Läuft eine Session, ist sie gewählt, sonst die neueste. Solange ein vergessenes Stopp ungeklärt ist, keine. */
   function ziele(app) {
@@ -12,21 +12,26 @@ window.Boulder = window.Boulder || {};
   }
   function uebungen(app) { const e = app.zustand.eintrag; return R.sortiert(app.daten.uebungen).filter(u => !u.ausgeblendet || u.id === e.uebung); }
 
+  /* Geflasht heißt: beim allerersten Versuch geschafft. Das geht nur ohne frühere Versuche und nur in einer Session. */
+  const kannFlash = (app, route, sessions) => sessions.length < 2 && !(route && R.stand(app.daten).get(route.id).sessions.size);
+  /* Ohne eigene Wahl gilt der erste Versuch als Flash, denn genau das ist einer */
+  const ergebnis = (e, flash) => ['offen', 'geschafft'].includes(e.ergebnis) ? e.ergebnis : flash && e.versuche === 1 ? 'flash' : 'geschafft';
+
   /* Alles, was gerade gewählt ist, und was noch fehlt */
   function auswertung(app) {
     const e = app.zustand.eintrag, s = ziele(app), passende = S.routenFuer(app.daten, { farbe: e.farbe, grad: e.grad, sessions: s });
-    const alleUebungen = uebungen(app), route = passende.find(r => r.id === e.route), uebung = alleUebungen.find(u => u.id === e.uebung) || alleUebungen[0], wert = S.zahl(e.wert);
+    const alleUebungen = uebungen(app), route = passende.find(r => r.id === e.route), uebung = alleUebungen.find(u => u.id === e.uebung) || alleUebungen[0], wert = S.zahl(e.wert), flash = kannFlash(app, route, s), erg = ergebnis(e, flash);
     const fehlt = [...(e.tab === 'route' ? [!route && 'Route'] : [!uebung && 'Übung', uebung && !wert && uebung.einheit]), !s.length && 'Session'].filter(Boolean);
-    const was = e.tab === 'route' ? route && [Boulder.wand.name(app.daten, route), S.versuche(e.versuche), e.geschafft ? 'geschafft' : 'noch offen'].join(', ') : uebung && wert && `${uebung.name} ${S.wert(uebung, wert)}`;
-    return { sessions: s, passende, route, uebung, wert, fehlt, was };
+    const was = e.tab === 'route' ? route && [Boulder.wand.name(app.daten, route), ...(erg === 'flash' ? ['geflasht'] : [S.versuche(e.versuche), erg === 'offen' ? 'noch offen' : 'geschafft'])].join(', ') : uebung && wert && `${uebung.name} ${S.wert(uebung, wert)}`;
+    return { sessions: s, passende, route, uebung, wert, fehlt, was, flash, erg };
   }
 
   const fuegeHinzu = app => app.einmal(async () => {
     const e = app.zustand.eintrag, a = auswertung(app); if (a.fehlt.length) return;
     const alt = e.tab === 'uebung' && S.rekord(app.daten, a.uebung.id);
-    const r = e.tab === 'route' ? await S.trageEin(app.speicher, 'Begehungen', a.sessions, { route: a.route.id, versuche: e.versuche, geschafft: e.geschafft })
+    const r = e.tab === 'route' ? await S.trageEin(app.speicher, 'Begehungen', a.sessions, { route: a.route.id, versuche: e.versuche, geschafft: a.erg !== 'offen', flash: a.erg === 'flash' ? true : a.erg === 'geschafft' && e.versuche === 1 ? false : null })
       : await S.trageEin(app.speicher, 'Uebungseintraege', a.sessions, { uebung: a.uebung.id, wert: a.wert });
-    Object.assign(e, { route: '', versuche: 1, geschafft: true, wert: '' }); const w = document.getElementById('wert'); if (w) w.value = '';
+    Object.assign(e, { route: '', versuche: 1, ergebnis: '', wert: '' }); const w = document.getElementById('wert'); if (w) w.value = '';
     e.meldung = null; await app.neu(); document.querySelector('.match')?.scrollTo({ left: 0, behavior: 'instant' });
     e.meldung = { text: alt && a.wert > alt.wert ? `Neuer Rekord: ${a.was}` : a.was, zurueck: () => app.einmal(async () => { await r.zurueck(); e.meldung = null; await app.neu(); }) };
     app.maleBalken();
@@ -63,7 +68,8 @@ window.Boulder = window.Boulder || {};
         : el('div', { className: 'leer' }, el('p', {}, filter ? 'Keine Route passt zu dieser Auswahl' : 'Noch keine Route. Neue Routen kommen aus der Verwaltung'), filter && knopf('Filter zurücksetzen', () => setze({ farbe: '', grad: '' }))),
       el('div', { className: 'zaehler' }, knopf('', () => setze({ versuche: e.versuche - 1 }), { id: 'weniger', 'aria-label': 'Ein Versuch weniger', disabled: e.versuche < 2 }, 'minus'), el('p', { className: 'grad', 'aria-live': 'polite' }, S.versuche(e.versuche)),
         knopf('', () => setze({ versuche: e.versuche + 1 }), { id: 'mehr', 'aria-label': 'Ein Versuch mehr', disabled: e.versuche > 98 }, 'plus')),
-      el('div', {}, el('span', { className: 'lab' }, 'Ergebnis'), zweier('ergebnis-', [[true, 'Geschafft'], [false, 'Noch offen']], e.geschafft, w => setze({ geschafft: w })))
+      el('div', {}, el('span', { className: 'lab' }, 'Ergebnis'), el('div', { className: 'reiter drei' }, [['flash', 'Geflasht'], ['geschafft', 'Geschafft'], ['offen', 'Noch offen']].map(([w, t]) => el('button', { type: 'button', id: 'ergebnis-' + w, 'aria-pressed': String(w === a.erg), disabled: w === 'flash' && !a.flash, onclick: () => setze({ ergebnis: w, ...(w === 'flash' && { versuche: 1 }) }) }, t))),
+        !a.flash && el('p', { className: 'mut' }, a.sessions.length > 1 ? 'Geflasht geht nur in einer einzelnen Session' : 'Geflasht geht nur beim allerersten Versuch, hier hast du schon welche'))
     ];
 
     const teilUebung = () => {

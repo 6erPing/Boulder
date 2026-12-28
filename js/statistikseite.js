@@ -24,11 +24,11 @@ window.Boulder = window.Boulder || {};
   }
 
   function stufen(z, s) {
-    const hoechste = Math.max(1, ...s.stufen.map(x => x.alle)), werte = [...s.stufen].reverse().map(x => ({ ...x, wert: x.alle, text: x.alle ? `Stufe ${x.stufe}: ${x.alle}${x.flash ? `, davon ${x.flash} im ersten Versuch` : ''}` : `Stufe ${x.stufe}: keine` }));
+    const hoechste = Math.max(1, ...s.stufen.map(x => x.alle)), werte = [...s.stufen].reverse().map(x => ({ ...x, wert: x.alle, text: x.alle ? `Stufe ${x.stufe}: ${x.alle}${x.flash ? `, davon ${x.flash} geflasht` : ''}` : `Stufe ${x.stufe}: keine` }));
     const da = werte.findIndex(w => w.wert); z.gewaehlt.stufen ??= Math.max(da, 0);
     const teil = (n, art) => n > 0 && el('i', { className: art, style: `width:${n / hoechste * 100}%` });
     const [kopf, , knoepfe] = diagramm(z, 'stufen', 'Geschafft nach Schwierigkeit', '', werte, (w, e) => el('button', { ...e, className: 'stufe' }, el('span', {}, String(w.stufe)), el('span', { className: 'balkenteil' }, teil(w.flash, 'flash'), teil(w.alle - w.flash, 'rest')), el('span', { className: w.alle ? '' : 'mut' }, String(w.alle))));
-    return el('section', { id: 'stufen' }, kopf, el('div', { className: 'legende mut' }, el('span', {}, el('i', { className: 'flash' }), 'Im ersten Versuch'), el('span', {}, el('i', { className: 'rest' }), 'Mit mehr Versuchen')), el('div', {}, knoepfe));
+    return el('section', { id: 'stufen' }, kopf, el('div', { className: 'legende mut' }, el('span', {}, el('i', { className: 'flash' }), 'Geflasht'), el('span', {}, el('i', { className: 'rest' }), 'Ohne Flash')), el('div', {}, knoepfe));
   }
 
   const kennzahl = (name, wert, zusatz) => el('div', {}, el('div', { className: 'mut' }, name), el('b', {}, wert ?? '–'), zusatz && el('div', { className: 'mut' }, zusatz));

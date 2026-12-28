@@ -56,7 +56,7 @@ window.Boulder = window.Boulder || {};
       }),
 
       /* Antwort von Google einarbeiten. Was seit dem Senden erneut geändert wurde, bleibt offen. */
-      uebernehme: ({ gesendet, zeilen, abgelehnt, stand }) => in_(['zeilen', 'offen', 'einstellungen'], 'readwrite', async l => {
+      uebernehme: ({ gesendet, zeilen, abgelehnt, stand, person, gemeinsam }) => in_(['zeilen', 'offen', 'einstellungen'], 'readwrite', async l => {
         const nein = new Map(abgelehnt.map(a => [a.tabelle + '|' + a.id, a.grund]));
         for (const g of gesendet) {
           const da = await fertig(l.zeilen.get([g.tabelle, g.id])), grund = nein.get(g.tabelle + '|' + g.id);
@@ -71,6 +71,8 @@ window.Boulder = window.Boulder || {};
           l.offen.delete([tabelle, zeile.id]);
         }
         l.einstellungen.put(stand, 'stand');
+        if (person) l.einstellungen.put(person, 'ich');
+        if (gemeinsam) l.einstellungen.put(gemeinsam, 'gemeinsam');
       }),
 
       /* Für eine andere Google-Tabelle: alles noch einmal schicken */
@@ -79,6 +81,9 @@ window.Boulder = window.Boulder || {};
         for (const f of await fertig(l.fotos.getAll())) l.fotos.put({ ...f, offen: true });
         l.einstellungen.put(0, 'stand');
       }),
+
+      /* Für eine andere Person auf demselben Gerät */
+      leere: () => in_(['zeilen', 'offen', 'fotos', 'einstellungen'], 'readwrite', l => { for (const n of ['zeilen', 'offen', 'fotos']) l[n].clear(); for (const k of ['stand', 'gemeinsam', 'ich', 'zettel', 'nochBis', 'erinnerungGeplant']) l.einstellungen.delete(k); }),
 
       legeFoto: (id, art, blob, offen) => in_(['fotos'], 'readwrite', l => { l.fotos.put({ id, art, blob, offen }); }),
       foto: (id, art) => in_(['fotos'], 'readonly', async l => (await fertig(l.fotos.get([id, art])))?.blob),

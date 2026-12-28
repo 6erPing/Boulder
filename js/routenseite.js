@@ -11,7 +11,7 @@ window.Boulder = window.Boulder || {};
     const hinweis = el('p', { className: 'mut', hidden: true }, 'Bleibt auf diesem Gerät, bis das Google Script die neue Fassung hat');
     if (!pflegt && R.meineWertung(app.daten, r)) app.abgleich.wertungenNurHier().then(hier => { hinweis.hidden = !hier; });
     return el('section', { className: 'stapel bewertungen' }, el('h3', { className: 'h3' }, 'Bewertungen'),
-      !pflegt && auswahl('Deine Wertung', [['', 'Noch keine'], ...app.GRADE], R.meineWertung(app.daten, r), wert => app.einmal(async () => { await R.bewerte(app.speicher, r.id, wert); await app.neu(); }), { id: 'wertung' }), hinweis,
+      !pflegt && auswahl('Deine Wertung', [['', 'Noch keine'], ...app.GRADE], R.meineWertung(app.daten, r), wert => app.einmal(async () => { await R.bewerte(app.speicher, r.id, wert, R.ich(app.daten)); await app.neu(); }), { id: 'wertung' }), hinweis,
       v.anzahl ? el('ul', {}, v.stufen.map(s => el('li', {}, el('span', {}, `${s.anzahl}× mit ${s.stufe} bewertet`), el('span', { className: 'balkenbahn', 'aria-hidden': 'true' }, el('span', { style: `width:${s.anzahl / meiste * 100}%` }))))) : el('p', { className: 'sec' }, 'Noch keine Bewertung'),
       v.anzahl > 1 && el('p', { className: 'sec' }, `Im Schnitt ${v.schnitt.toLocaleString('de-DE', { maximumFractionDigits: 1 })}, offiziell ${r.schwierigkeit}`));
   }
@@ -50,8 +50,8 @@ window.Boulder = window.Boulder || {};
           verlauf.map(({ v, s }) => el('button', { type: 'button', className: 'verlauf', id: 'verlauf-' + s.id, 'aria-label': `${Boulder.sessionseite.name(s)}, ${S.versuche(v.versuche)}, ${v.geschafft ? 'geschafft' : 'offen'}, ändern`, onclick: () => Boulder.sessionseite.versucheFenster(app, v) },
             el('span', {}, Boulder.sessionseite.name(s)), el('span', { className: 'sec' }, S.versuche(v.versuche)), el('span', { className: v.geschafft ? '' : 'mut' }, v.geschafft ? 'geschafft' : 'offen'), symbol('stift')))),
         !pflegt && el('section', { className: 'stapel' }, el('h3', { className: 'h3' }, 'Kommentare'),
-          kommentare.map(k => el('div', { className: 'kommentar' }, el('p', {}, k.text), el('div', { className: 'reihe mut' }, el('span', {}, tag(k.erstellt_am)),
-            knopf('Löschen', async () => { await speicher.loesche('Kommentare', k.id); await app.neu(); melde('Kommentar gelöscht', 'Rückgängig', async () => { await speicher.speichere('Kommentare', { id: k.id, geloescht: false }); app.neu(); }); }, { className: 'link', 'aria-label': `Kommentar vom ${tag(k.erstellt_am)} löschen` })))),
+          kommentare.map(k => el('div', { className: 'kommentar' }, el('p', {}, k.text), el('div', { className: 'reihe mut' }, el('span', {}, `${R.vonMir(daten, k) ? 'Du' : Boulder.freunde.name(daten, k.person)}, ${tag(k.erstellt_am)}`),
+            R.vonMir(daten, k) && knopf('Löschen', async () => { await speicher.loesche('Kommentare', k.id); await app.neu(); melde('Kommentar gelöscht', 'Rückgängig', async () => { await speicher.speichere('Kommentare', { id: k.id, geloescht: false }); app.neu(); }); }, { className: 'link', 'aria-label': `Kommentar vom ${tag(k.erstellt_am)} löschen` })))),
           feld('Neuer Kommentar', eingabe), dazu),
         pflegt && el('div', { className: 'box' }, r.abgeschraubt_am
           ? [el('h3', { className: 'h3' }, `Abgeschraubt am ${tag(r.abgeschraubt_am)}`), knopf('Hängt doch noch', async () => { await R.schraubeAb(speicher, [r.id], null); await app.neu(); melde('Hängt wieder an der Wand'); })]

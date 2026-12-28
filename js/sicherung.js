@@ -5,6 +5,7 @@ window.Boulder = window.Boulder || {};
 
   async function erstelle(speicher, tabellen, jetzt = new Date()) {
     const inhalt = {}; for (const t of tabellen) inhalt[t] = await speicher.alle(t);
+    inhalt.Personen = (await speicher.einstellung('gemeinsam'))?.leute || []; // nur Namen, die Codes bleiben bei Google
     return { name: `boulder-sicherung-${heute(jetzt)}.json`, text: JSON.stringify({ app: 'Boulder-App', format: 1, erstellt: jetzt.toISOString(), tabellen: inhalt }, null, 1), routen: inhalt.Routen.length, sessions: inhalt.Sessions.length };
   }
 

@@ -87,16 +87,17 @@ window.Boulder = window.Boulder || {};
 
   /* Versuche an einer Route in einer Session berichtigen. v kommt aus Boulder.routen.stand */
   async function versucheFenster(app, v) {
-    const s = app.daten.sessions.find(x => x.id === v.session), r = app.daten.routen.find(x => x.id === v.route); let ok = v.geschafft ? 'ja' : '';
+    const s = app.daten.sessions.find(x => x.id === v.session), r = app.daten.routen.find(x => x.id === v.route); const start = new Map(app.daten.sessions.map(x => [x.id, Z.ms(x.start)])), erste = ![...R.stand(app.daten).get(v.route).sessions.values()].some(x => x !== v && start.get(x.session) < start.get(v.session));
+    let ok = !v.geschafft ? '' : erste && v.versuche === 1 && v.flash !== false ? 'flash' : 'ja';
     const n = el('input', { className: 'inp', id: 'anzahl', type: 'number', min: 1, max: 99, inputmode: 'numeric', value: v.versuche });
     const antwort = await frage({
       titel: 'Versuche ändern', text: `${Boulder.wand.name(app.daten, r)}, ${name(s)}`, ja: 'Speichern', mehr: [['loeschen', 'Löschen']],
-      felder: [el('div', { className: 'f2' }, feld('Versuche', n), auswahl('Ergebnis', [['ja', 'Geschafft'], ['', 'Noch offen']], ok, w => { ok = w; }, { id: 'ergebnis' }))],
-      pruefe: () => /^[1-9]\d?$/.test(n.value) ? '' : 'Gib eine Zahl von 1 bis 99 ein'
+      felder: [el('div', { className: 'f2' }, feld('Versuche', n), auswahl('Ergebnis', [...(erste ? [['flash', 'Geflasht']] : []), ['ja', 'Geschafft'], ['', 'Noch offen']], ok, w => { ok = w; if (w === 'flash') n.value = 1; }, { id: 'ergebnis' }))],
+      pruefe: () => !/^[1-9]\d?$/.test(n.value) ? 'Gib eine Zahl von 1 bis 99 ein' : ok === 'flash' && +n.value > 1 ? 'Geflasht heißt beim ersten Versuch. Wähle sonst „Geschafft“' : ''
     });
     if (!antwort) return;
     await app.einmal(async () => {
-      if (antwort === 'ja') await S.aendereVersuche(app.speicher, v.ids, { versuche: +n.value, geschafft: !!ok });
+      if (antwort === 'ja') await S.aendereVersuche(app.speicher, v.ids, { versuche: +n.value, geschafft: !!ok, flash: ok === 'flash' ? true : ok && +n.value === 1 ? false : null });
       else for (const id of v.ids) await app.speicher.loesche('Begehungen', id);
       await app.neu();
       if (antwort === 'ja') melde('Versuche geändert');

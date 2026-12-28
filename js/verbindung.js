@@ -4,7 +4,12 @@ window.Boulder = window.Boulder || {};
   const TEXTE = {
     netz: 'Keine Antwort von Google. Prüfe dein Internet und ob beim Bereitstellen der Zugriff auf „Jeder“ steht',
     antwort: 'Google hat etwas Unerwartetes geantwortet. Meist hilft es, das Script noch einmal bereitzustellen',
-    schluessel: 'Der Schlüssel passt nicht zum Script',
+    schluessel: 'Dieser Code gilt nicht oder nicht mehr',
+    anfrage_aus: 'Anfragen geht noch nicht. Gib unten einen Code ein',
+    anfragen_voll: 'Für heute sind alle Anfragen vergeben. Versuch es morgen noch einmal',
+    name: 'Der Name braucht 1 bis 30 Zeichen',
+    name_doppelt: 'Diesen Namen gibt es schon',
+    person_fehlt: 'Diese Person gibt es nicht mehr',
     beschaeftigt: 'Google ist gerade beschäftigt, die App versucht es gleich noch einmal',
     format: 'Das Script versteht die App nicht. Wahrscheinlich ist im Script eine alte Fassung',
     berechtigung: 'Dem Google Script fehlt eine Erlaubnis. Führe dort im Editor einmal „einrichten“ aus und bestätige alle Berechtigungen',
@@ -17,9 +22,19 @@ window.Boulder = window.Boulder || {};
     constructor(art, zusatz) { super((TEXTE[art] || zusatz) + (TEXTE[art] && zusatz ? ': ' + zusatz : '')); this.art = art; }
   }
 
-  /* Versteht den Verbindungscode aus dem Blatt „Einrichtung“ oder Adresse und Schlüssel einzeln */
+  /* K7QM4TXP9HNW → K7QM-4TXP-9HNW */
+  const zeige = code => code.replace(/(.{4})(?=.)/g, '$1-');
+
+  /* Versteht den kurzen Code für Freunde, den Verbindungscode aus dem Blatt „Einrichtung“ oder Adresse und Schlüssel einzeln */
   function lese(text, schluessel = '') {
     let adresse = text.trim(); schluessel = schluessel.trim();
+    const kurz = adresse.replace(/[\s\-–—.]/g, '').toUpperCase();
+    if (!schluessel && !kurz) throw new Fehler('eingabe', 'Gib deinen Code ein');
+    if (!schluessel && /^[A-Z0-9]{1,16}$/.test(kurz)) {
+      if (!/^[A-Z2-9]{12}$/.test(kurz)) throw new Fehler('eingabe', 'Der Code hat zwölf Zeichen, zum Beispiel K7QM-4TXP-9HNW');
+      if (!Boulder.anschluss?.script) throw new Fehler('eingabe', 'Kurze Codes gehen noch nicht. Lade die neue Fassung der App');
+      return { adresse: Boulder.anschluss.script, schluessel: kurz };
+    }
     if (adresse.startsWith('BOULDER1')) {
       [, adresse, schluessel] = adresse.split('|');
       if (!adresse || !schluessel) throw new Fehler('eingabe', 'Der Verbindungscode ist unvollständig. Kopiere die ganze Zelle');
@@ -44,5 +59,5 @@ window.Boulder = window.Boulder || {};
     return antwort;
   }
 
-  Boulder.verbindung = { lese, rufe, Fehler };
+  Boulder.verbindung = { lese, zeige, rufe, Fehler };
 })();

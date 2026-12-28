@@ -19,10 +19,10 @@ window.Boulder = window.Boulder || {};
   /* Dauer in Minuten, wenn Start und Ende eine Uhrzeit haben */
   const dauer = s => s.status === 'fertig' && Z.uhr(s.start) && Z.uhr(s.ende) ? Z.minuten(Z.ms(s.start), Z.ms(s.ende)) : null;
 
-  /* Im ersten Versuch geschafft: die allererste Session der Route, geschafft mit genau einem Versuch. Ergibt die ID dieser Session. */
+  /* Geflasht: die allererste Session der Route, geschafft mit genau einem Versuch, und nicht ausdrücklich nur „Geschafft“. Ergibt die ID dieser Session. */
   function flash(verlauf, start) {
     const erste = [...verlauf.values()].sort((a, b) => start.get(a.session) - start.get(b.session) || a.ids[0].localeCompare(b.ids[0]))[0];
-    return erste?.geschafft && erste.versuche === 1 ? erste.session : null;
+    return erste?.geschafft && erste.versuche === 1 && erste.flash !== false ? erste.session : null;
   }
 
   function berechne(daten, { art, anker }, jetzt = new Date()) {
@@ -71,5 +71,5 @@ window.Boulder = window.Boulder || {};
     }).filter(Boolean);
   }
 
-  Boulder.statistik = { anfang, schiebe, grenzen, kann, berechne, projekte, rekorde };
+  Boulder.statistik = { flash, anfang, schiebe, grenzen, kann, berechne, projekte, rekorde };
 })();

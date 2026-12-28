@@ -5,7 +5,11 @@ window.Boulder = window.Boulder || {};
   function verbindung(app) {
     const z = app.zustand, offen = !app.verbunden || z.verbindungAendern, box = el('section', { className: 'box', id: 'abschnitt-verbindung' }, el('h2', { className: 'h3' }, 'Verbindung zu Google'), app.statuszeile());
     if (!offen) {
-      box.append(el('div', { className: 'reihe umbruch' }, knopf('Jetzt abgleichen', () => app.abgleich.lauf(), { id: 'abgleichen' }), knopf('Verbindung ändern', () => { z.verbindungAendern = true; app.zeichne(); }, { className: 'link' })));
+      box.append(el('div', { className: 'reihe umbruch' }, knopf('Jetzt abgleichen', () => app.abgleich.lauf(), { id: 'abgleichen' }), knopf(app.art === 'boulder' ? 'Anderer Code' : 'Verbindung ändern', () => { z.verbindungAendern = true; app.zeichne(); }, { className: 'link' })));
+      return box;
+    }
+    if (app.art === 'boulder') {
+      box.append(Boulder.anmelden.codefeld(app, () => { z.verbindungAendern = false; }, app.verbunden && knopf('Abbrechen', () => { z.verbindungAendern = false; app.zeichne(); })));
       return box;
     }
     const adresse = el('input', { className: 'inp', id: 'adresse', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, oninput: () => { zweites.hidden = adresse.value.trim().startsWith('BOULDER1'); } });

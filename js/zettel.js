@@ -19,7 +19,7 @@ window.Boulder = window.Boulder || {};
   const WORTE = [
     ['versuche', muster('(\\d{1,3})\\s*(?:x|×|mal|versuche?)' + ENDE)], ['versuche', muster('[x×]\\s?(\\d{1,3})' + ENDE)],
     ['grad', muster('([1-9])(?:\\s*/\\s*([1-9]))?(?![\\p{L}\\p{N}]|[.,/]\\d)')],
-    ['topout', muster('top[\\s-]?out' + ENDE)], ['offen', muster('offen' + ENDE)], ['geschafft', muster('geschafft' + ENDE)]
+    ['topout', muster('top[\\s-]?out' + ENDE)], ['offen', muster('offen' + ENDE)], ['geschafft', muster('geschafft' + ENDE)], ['flash', muster('(?:ge)?flash(?:t|ed)?' + ENDE)]
   ];
 
   /* ---------- Einzelne Zeilen ---------- */
@@ -70,7 +70,7 @@ window.Boulder = window.Boulder || {};
       else if (art === 'topout') z.ende = 'topout';
       else einmal('ergebnis', art, 'Ergebnisse');
     }
-    z.geschafft = z.ergebnis !== 'offen';
+    z.geschafft = z.ergebnis !== 'offen'; z.flash = z.ergebnis === 'flash' || null;
 
     if (fremd.length) {
       const uebung = text.match(muster(`^([\\p{L}][\\p{L}\\p{M}\\s.-]*?)\\s+\\+?${ZAHL}${EINHEIT}$`, 'iu'));
@@ -81,6 +81,7 @@ window.Boulder = window.Boulder || {};
     else if (!z.farben.length || !z.grad) z.problem = `Es fehlt ${!z.farben.length ? 'die Farbe' : 'die Schwierigkeit'}`;
     else if (z.farben.length > 3) z.problem = 'Mehr als drei Farben gehen nicht';
     else if (z.versuche && !(z.versuche >= 1 && z.versuche <= 99)) z.problem = 'Versuche gehen von 1 bis 99';
+    else if (z.flash && z.versuche > 1) z.problem = 'Geflasht heißt beim ersten Versuch, hier stehen mehr';
     z.versuche ||= 1;
     z.lesbar = !z.problem;
     return z;
@@ -152,10 +153,10 @@ window.Boulder = window.Boulder || {};
         if (da?.status === 'geplant') await aendere('Sessions', da, { status: 'fertig', ...(g.start.length > 10 ? { start: g.start, ende: g.ende } : {}) });
         for (const z of g.zeilen.filter(z => !z.weg)) {
           if (z.art === 'uebung') { await lege('Uebungseintraege', { uebung: z.uebung, session, wert: z.wert }); continue; }
-          await lege('Begehungen', { route: z.route, session, versuche: z.versuche, geschafft: z.geschafft });
+          await lege('Begehungen', { route: z.route, session, versuche: z.versuche, geschafft: z.geschafft, flash: z.flash });
           const r = daten.routen.find(r => r.id === z.route), bisher = R.meineWertung(daten, r);
-          if (z.wertung && bisher !== z.wertung) { await R.bewerte(speicher, r.id, z.wertung); weg.push(() => R.bewerte(speicher, r.id, bisher)); }
-          if (z.kommentar && !daten.kommentare?.some(k => k.route === r.id && k.text === z.kommentar)) await lege('Kommentare', { route: z.route, text: z.kommentar, erstellt_am: new Date().toISOString() });
+          if (z.wertung && bisher !== z.wertung) { await R.bewerte(speicher, r.id, z.wertung, R.ich(daten)); weg.push(() => R.bewerte(speicher, r.id, bisher, R.ich(daten))); }
+          if (z.kommentar && !daten.kommentare?.some(k => R.vonMir(daten, k) && k.route === r.id && k.text === z.kommentar)) await lege('Kommentare', { route: z.route, text: z.kommentar, erstellt_am: new Date().toISOString() });
         }
       }
     } catch (f) { await zurueck(); throw f; }

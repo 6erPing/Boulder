@@ -13,16 +13,18 @@ window.Boulder = window.Boulder || {};
 
   Boulder.gesicht = {
     art: 'verwaltung', speicher: 'verwaltung', name: 'Verwaltung',
-    bereiche: [['wand', 'wand', 'Routen'], ['listen', 'buch', 'Listen'], ['einstellungen', 'regler', 'Einstellungen']],
+    bereiche: [['wand', 'wand', 'Routen'], ['freunde', 'leute', 'Freunde'], ['listen', 'buch', 'Listen'], ['einstellungen', 'regler', 'Einstellungen']],
     unter: { neu: 'wand', bearbeiten: 'wand' }, mitRoute: ['wand'], formulare: ['neu', 'bearbeiten'],
-    zustand: async () => ({ wahl: null, wahlDatum: '' }),
+    zustand: async () => ({ wahl: null, wahlDatum: '', personen: Boulder.personen.leer() }),
+    /* Zahl am Bereich: Codes, die noch niemand benutzt hat */
+    anzahl: (app, seite) => seite === 'freunde' && app.daten.gemeinsam?.anfragen || 0,
     /* Ergibt true, wenn es diese Ansicht nicht mehr gibt */
     vorher(app, s) {
       if (s.seite === 'bearbeiten' && !route(app, s.route)) return true;
       if (s.seite !== 'bearbeiten' && entwurf?.id) entwurf = null;
       if (!s.wahl) app.zustand.wahl = null;
     },
-    seite: (app, s) => s.seite === 'neu' || s.seite === 'bearbeiten' ? formular(app, s) : s.seite === 'listen' ? Boulder.listen.seite(app) : s.seite === 'einstellungen' ? Boulder.einstellungen.seite(app) : Boulder.wand.seite(app),
+    seite: (app, s) => s.seite === 'neu' || s.seite === 'bearbeiten' ? formular(app, s) : s.seite === 'freunde' ? Boulder.personen.seite(app) : s.seite === 'listen' ? Boulder.listen.seite(app) : s.seite === 'einstellungen' ? Boulder.einstellungen.seite(app) : Boulder.wand.seite(app),
     leiste: app => app.zustand.wahl && Boulder.wand.wahlleiste(app),
     einstellungen: app => [Boulder.griffbild.abschnitt(app), Boulder.sicherung.abschnitt(app)],
     mehr: app => ({

@@ -31,6 +31,7 @@
   async function lade() {
     const nr = ++ladung, daten = {};
     for (const [k, t] of Object.entries(TABELLEN)) daten[k] = await speicher.alle(t);
+    daten.ich = await speicher.einstellung('ich') || ''; daten.gemeinsam = await speicher.einstellung('gemeinsam') || null;
     const neuerStand = JSON.stringify(daten);
     if (nr !== ladung || neuerStand === stand) return false;
     stand = neuerStand; app.daten = daten;
@@ -74,7 +75,7 @@
   function geheZu(ziel) { $('meldung').replaceChildren(); history.pushState({ ...ziel, tiefe: history.state.tiefe + 1 }, ''); zeichne(); }
   function ersetze(ziel) { history.replaceState({ ...ziel, tiefe: history.state.tiefe }, ''); zeichne(); }
   function zurueck() { if (history.state.tiefe > 0) history.back(); else ersetze({ seite: 'wand' }); }
-  function oeffneRoute(id) { app.zustand.foto = {}; ausloeser = document.activeElement?.id; (history.state.route ? ersetze : geheZu)({ seite: history.state.seite, route: id }); }
+  function oeffneRoute(id) { app.zustand.foto = {}; ausloeser = document.activeElement?.id; (history.state.route ? ersetze : geheZu)({ seite: history.state.seite, person: history.state.person, route: id }); }
   function schliesseRoute() { zurueck(); }
   /* Am PC ist die Route ein Pop-up: Esc oder ein Klick daneben schließt es, außer ein Kommentar ist angefangen. Das Kreuz schließt immer. */
   const popup = () => document.body.classList.contains('ueber') && !document.querySelector('dialog[open]'), daneben = e => !seite.contains(e.target) && !e.target.closest?.('.hinweise'), angefangen = () => !!seite.querySelector('textarea')?.value.trim();
@@ -113,9 +114,10 @@
     const inhalt = G.seite(app, s); if (haupt.firstChild !== inhalt) haupt.replaceChildren(inhalt);
     seite.replaceChildren(...(r ? [Boulder.routenseite(app, r)] : []));
     maleBalken(); gefragt = offeneFragen();
-    document.body.className = [ueber ? 'ueber' : '', app.zustand.wahl || formular ? '' : 'mitnav'].join(' ');
+    document.body.className = [ueber ? 'ueber' : '', app.zustand.wahl || formular ? '' : 'mitnav', G.anfang?.(app) ? 'anfang' : ''].join(' ');
     haupt.inert = balken.inert = $('nav').inert = ueber;
     document.querySelectorAll('.nav button').forEach(b => (b.dataset.seite === (G.unter[s.seite] || s.seite) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+    for (const b of document.querySelectorAll('.nav button')) { const n = G.anzahl?.(app, b.dataset.seite) || 0; n ? b.setAttribute('data-zahl', n) : b.removeAttribute('data-zahl'); n ? b.setAttribute('aria-label', `${b.textContent}, ${n} neu`) : b.removeAttribute('aria-label'); }
 
     if (gleich && !formular) for (const [id, wert] of eingaben) { const e = $(id); if (e && e.value !== wert && e.isConnected && id !== 'wahldatum') { e.value = wert; e.dispatchEvent(new Event('input')); } }
     if (gleich) { haupt.scrollTop = oben; for (const [k, x] of quer) { const c = haupt.querySelector(k); if (c && x) c.scrollLeft = x; } }
